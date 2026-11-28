@@ -32,7 +32,8 @@ async function setUp() {
   const c = await add("https://example.com/c");
   const { connection } = ok(await DiscoveryLinking.addConnection({ graph: target, source: a, destination: b, contributor: maya.user }));
   const { note: sourceNote } = ok(await DiscoveryLinking.addNoteToSource({ source: a, author: maya.user, text: "On a" }));
-  const { note: connectionNote } = ok(await DiscoveryLinking.addNoteToConnection({ connection, author: maya.user, text: "On a → b" }));
+  // Sam writes the connection note, because only a note's author may propose editing it.
+  const { note: connectionNote } = ok(await DiscoveryLinking.addNoteToConnection({ connection, author: sam.user, text: "On a → b" }));
 
   type Path =
     | "submit-source-removal"
