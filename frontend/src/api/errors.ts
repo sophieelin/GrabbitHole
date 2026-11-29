@@ -15,7 +15,23 @@ const groupErrors = {
   FORBIDDEN: "Only members of this project can change its groups.",
 };
 
+const ownSessionOnly = "Only the person who recorded this session can change it.";
+const goneSession = "That session no longer exists.";
+
 const messages: Record<string, Record<string, string>> = {
+  "/sessions/graph": { FORBIDDEN: "Only the person who recorded this session can review it.", NOT_FOUND: goneSession },
+  "/sessions/remove-page": { FORBIDDEN: ownSessionOnly, NOT_FOUND: "That page is no longer in this session." },
+  "/sessions/add-connection": {
+    FORBIDDEN: ownSessionOnly,
+    NOT_FOUND: "One of those pages is no longer in this session.",
+    CONFLICT: "Those pages are already connected that way.",
+  },
+  "/sessions/remove-connection": { FORBIDDEN: ownSessionOnly, NOT_FOUND: "That connection is no longer in this session." },
+  "/projects/contributions/submit": {
+    FORBIDDEN: membersOnly,
+    CONFLICT: "Save the session in the extension before proposing it.",
+    NOT_FOUND: "That project or session no longer exists.",
+  },
   "/projects/groups/create": groupErrors,
   "/projects/groups/rename": groupErrors,
   "/projects/groups/remove": groupErrors,
