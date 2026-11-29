@@ -49,7 +49,7 @@ function searchName(url) {
  * than the page just above it, as after going back, says which numbered page it came from. The
  * first page of a new tab says so, and which page opened it, if a link did.
  */
-function listPages({ visited, from = {}, newTab = {}, titles = {}, seen = {}, addedTo }) {
+function listPages({ visited, from = {}, newTab = {}, titles = {}, seen = {} }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
@@ -92,17 +92,14 @@ function listPages({ visited, from = {}, newTab = {}, titles = {}, seen = {}, ad
         note.textContent = `already visited by ${by.join(", ")} in ${name}`;
         item.append(note);
       }
-      // Once the session was added to a project, removing a page from it would change nothing there.
-      if (!addedTo) {
-        const remove = document.createElement("button");
-        remove.className = "remove";
-        remove.type = "button";
-        remove.textContent = "×";
-        remove.title = "Remove this page";
-        remove.setAttribute("aria-label", "Remove this page from the session");
-        remove.dataset.url = url;
-        item.append(remove);
-      }
+      const remove = document.createElement("button");
+      remove.className = "remove";
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Remove this page";
+      remove.setAttribute("aria-label", "Remove this page from the session");
+      remove.dataset.url = url;
+      item.append(remove);
       return item;
     }),
   );
@@ -155,7 +152,7 @@ async function showSession() {
   } else {
     pageList.replaceChildren();
   }
-  await showAdd(recording ? null : lastSession);
+  await showReview(recording ? null : lastSession);
 }
 
 /**
@@ -179,95 +176,27 @@ function failure(code, body) {
 }
 
 /*
- * Adding a stopped session's graph to a project. A new project's only member and reviewer is its
- * creator, so the extension proposes the graph and accepts it at once, which merges it. An existing
- * project's reviewers accept or reject the proposal themselves.
+ * A saved session is reviewed and proposed on the website, where its graph has room. The panel
+ * only links there. The website is the server's own address once deployed; while developing, the
+ * API runs on port 3000 and the website on Vite's port 5173.
  */
-const addSection = document.getElementById("add");
-const addStatus = document.getElementById("addStatus");
-const knownSelect = document.getElementById("known");
+const reviewSection = document.getElementById("review");
+const reviewLink = document.getElementById("reviewLink");
 
-/** Shows the section for a stopped session, greyed out once the session was added to a project. */
-async function showAdd(lastSession) {
-  addSection.hidden = !lastSession?.browsingSession;
-  if (addSection.hidden) return;
-  const added = lastSession.addedTo;
-  for (const button of addSection.querySelectorAll("button")) button.disabled = Boolean(added);
-  if (added) addStatus.textContent = `Added to ${added}.`;
-  else await listKnown();
+/** The website's address, for the server address set in the panel. */
+async function website() {
+  const { server } = await chrome.storage.local.get("server");
+  const address = new URL(server ?? "http://localhost:3000");
+  if (address.hostname === "localhost" && address.port === "3000") address.port = "5173";
+  return address.origin;
 }
 
-/** Remembers that the stopped session was added to the project `name`. */
-async function markAdded(name) {
-  const { lastSession } = await chrome.storage.local.get("lastSession");
-  await chrome.storage.local.set({ lastSession: { ...lastSession, addedTo: name } });
+/** Shows the link to review the last saved session on the website. */
+async function showReview(lastSession) {
+  reviewSection.hidden = !lastSession?.browsingSession;
+  if (reviewSection.hidden) return;
+  reviewLink.href = `${await website()}/#/sessions/${encodeURIComponent(lastSession.browsingSession)}`;
 }
-
-/** Lists the user's projects, from the server. */
-async function listKnown() {
-  const { status: code, body } = await ask({ type: "call", path: "/projects/mine" });
-  const projects = code === 200 ? body.projects : [];
-  knownSelect.replaceChildren(
-    ...projects.map(({ project, name }) => Object.assign(document.createElement("option"), { value: project, textContent: name })),
-  );
-  document.getElementById("existing").hidden = projects.length === 0;
-}
-
-/** Calls an endpoint; returns its body, or throws the message to show. HTTP refusals are categories. */
-async function callOrThrow(path, body) {
-  const { status: code, body: answer } = await ask({ type: "call", path, body });
-  if (code === 200) return answer;
-  const reasons = {
-    NOT_FOUND: "The server doesn't have that session or project (it may have restarted).",
-    CONFLICT: "Stop the session first.",
-    FORBIDDEN: "You aren't allowed to add this session to that project.",
-  };
-  throw new Error(reasons[answer?.error] ?? failure(code, answer));
-}
-
-/** Proposes the stopped session's graph to `project`; returns the proposal. */
-async function proposeTo(project) {
-  const { lastSession } = await chrome.storage.local.get("lastSession");
-  const { graph } = await callOrThrow("/sessions/graph", { browsingSession: lastSession.browsingSession });
-  const { proposal } = await callOrThrow("/projects/contributions/submit", { project, other: graph.graph });
-  return proposal;
-}
-
-/** Runs one add, showing its progress and outcome. */
-async function adding(working, task) {
-  addStatus.textContent = working;
-  try {
-    addStatus.textContent = await task();
-  } catch (error) {
-    addStatus.textContent = error.message;
-  }
-}
-
-document.getElementById("create").addEventListener("click", () => {
-  const input = document.getElementById("newProject");
-  const name = input.value.trim();
-  if (!name) return;
-  adding("Creating project…", async () => {
-    const { project } = await callOrThrow("/projects/create", { name });
-    input.value = "";
-    await listKnown();
-    const proposal = await proposeTo(project);
-    await callOrThrow("/projects/contributions/accept", { proposal });
-    await markAdded(name);
-    return `Added to ${name}.`;
-  });
-});
-
-document.getElementById("propose").addEventListener("click", () => {
-  const project = knownSelect.value;
-  if (!project) return;
-  adding("Proposing…", async () => {
-    await proposeTo(project);
-    const name = knownSelect.selectedOptions[0].textContent;
-    await markAdded(name);
-    return `Added to ${name}. A reviewer in the project can now accept it.`;
-  });
-});
 
 startButton.addEventListener("click", async () => {
   sessionStatus.textContent = "Starting…";

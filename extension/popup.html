@@ -33,7 +33,10 @@
       #saveForm { margin-top: 10px; }
       #save { border-color: var(--ink); background: var(--ink); color: #fff; }
       #save:hover:not(:disabled) { border-color: #34344d; background: #34344d; }
-      #status, #addStatus { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
+      #status { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
+      #review .hint { margin: 0 0 10px; font-size: 12px; color: var(--grey); }
+      a.button { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 8px; background: var(--ink); color: #fff; font-weight: 500; text-decoration: none; }
+      a.button:hover { border-color: #34344d; background: #34344d; }
       #pages { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: page; max-height: 300px; overflow-y: auto; }
       #pages li { counter-increment: page; position: relative; padding: 6px 26px 6px 26px; border-top: 1px solid var(--line); font: 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
       #pages li::before { content: counter(page); position: absolute; left: 0; width: 18px; text-align: right; color: var(--subtle); font: 11px/1.6 var(--mono); }
@@ -88,16 +91,10 @@
       <div id="session"></div>
       <ol id="pages"></ol>
     </div>
-    <section id="add" hidden>
-      <h3>Add to a new project</h3>
-      <input id="newProject" placeholder="Project name" />
-      <button id="create">Create and add</button>
-      <div id="existing">
-        <h3>Propose to an existing project</h3>
-        <select id="known"></select>
-        <button id="propose">Propose</button>
-      </div>
-      <div id="addStatus"></div>
+    <section id="review" hidden>
+      <h3>Review and propose</h3>
+      <p class="hint">See this session as a graph on the GrabbitHole website, edit it, and propose it to a project there.</p>
+      <a id="reviewLink" class="button" target="_blank" rel="noopener">Open on the website</a>
     </section>
     <details>
       <summary>Server and sign-in</summary>
