@@ -353,6 +353,23 @@ Former "the projects of (user)" — inputs (user); bindings (project, name); pro
       project
 ```
 
+### the projects of (user) whose graph has (url)
+
+```former
+Former "the projects of (user) whose graph has (url)" — inputs (user, url); bindings (project, name, graph, source, contributor, username); promises exactly one record — forms:
+  each Collaborating._projectsOf (user) has (name, project)
+    where Collaborating._getItem (project) has (item: graph)
+    where DiscoveryLinking._sourceByUrl (graph, url) has (source)
+    form a record of
+      contributors: each DiscoveryLinking._sourceContributors (source) has (contributor)
+        where Registering._username (user: contributor) has (username)
+        form a record of
+          user: contributor
+          username
+      name
+      project
+```
+
 ### the research graph (graph)
 
 ```former
@@ -3315,7 +3332,7 @@ then
 
 Authored path: `sessionProjects.CreateProject`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 3.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 10.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 12.
 
 ```reaction
 when RequestBoundary.request (name, path: "/projects/create", requestId, session)
@@ -3327,7 +3344,7 @@ then
 
 Authored path: `sessionProjects.CreateProject`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 3.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 10.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 12.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessionProjects.CreateProject
@@ -3341,7 +3358,7 @@ then
 
 Authored path: `sessionProjects.CreateProject`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 3.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 10.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 12.
 
 ```reaction
 when Collaborating.createProject (name, owner: user, project), asked by sessionProjects.CreateProject#2
@@ -3357,7 +3374,7 @@ then
 
 Authored path: `sessionProjects.CreateProject`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 3.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 10.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 12.
 
 ```reaction
 when Collaborating.createProject (name, owner: user, project), asked by sessionProjects.CreateProject#2
@@ -3369,11 +3386,37 @@ then
   RequestBoundary.respond (project, requestId)
 ```
 
+### sessionProjects.FindPageInProjects
+
+Authored path: `sessionProjects.FindPageInProjects`.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 9.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 14.
+
+```reaction
+when RequestBoundary.request (path: "/projects/with-page", requestId, session, url)
+then
+  SignIn.use (session)
+```
+
+### sessionProjects.FindPageInProjects#2
+
+Authored path: `sessionProjects.FindPageInProjects`.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 9.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 14.
+
+```reaction
+when SignIn.use (session, subject: user), asked by sessionProjects.FindPageInProjects
+where
+  earlier, RequestBoundary.request (path: "/projects/with-page", requestId, session, url)
+then
+  RequestBoundary.respond (projects: former "the projects of (user) whose graph has (url)" with (url, user), requestId)
+```
+
 ### sessionProjects.ListMyProjects
 
 Authored path: `sessionProjects.ListMyProjects`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 7.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 11.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 13.
 
 ```reaction
 when RequestBoundary.request (path: "/projects/mine", requestId, session)
@@ -3385,7 +3428,7 @@ then
 
 Authored path: `sessionProjects.ListMyProjects`.
 - Covered by [Session projects](../design/compositions/session-projects.md), line 7.
-- Covered by [Session projects](../design/compositions/session-projects.md), line 11.
+- Covered by [Session projects](../design/compositions/session-projects.md), line 13.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessionProjects.ListMyProjects
@@ -3900,6 +3943,7 @@ not listed here have no explicit input contract.
 - `/projects/mine` — requires `session`
 - `/projects/reviewers/grant` — requires `member`, `project`, `session`
 - `/projects/reviewers/revoke` — requires `member`, `project`, `session`
+- `/projects/with-page` — requires `session`, `url`
 - `/sessions/graph` — requires `browsingSession`, `session`
 - `/sessions/remove-page` — requires `browsingSession`, `session`, `url`
 - `/sessions/start` — requires `session`
