@@ -49,7 +49,7 @@ function searchName(url) {
  * than the page just above it, as after going back, says which numbered page it came from. The
  * first page of a new tab says so, and which page opened it, if a link did.
  */
-function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
+function listPages({ visited, from = {}, newTab = {}, titles = {}, addedTo }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
@@ -73,7 +73,8 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
         reveal.append(link, hint);
         item.append(reveal);
       }
-      const source = from[url];
+      // A page removed from the list no longer has a number, so nothing says it led here.
+      const source = visited.includes(from[url]) ? from[url] : undefined;
       const sourceNumber = source && `#${visited.indexOf(source) + 1}`;
       let text = null;
       if (newTab[url]) text = source ? `new tab, from ${sourceNumber}` : "new tab";
@@ -84,10 +85,34 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
         note.textContent = text;
         item.append(note);
       }
+      // Once the session was added to a project, removing a page from it would change nothing there.
+      if (!addedTo) {
+        const remove = document.createElement("button");
+        remove.className = "remove";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.title = "Remove this page";
+        remove.setAttribute("aria-label", "Remove this page from the session");
+        remove.dataset.url = url;
+        item.append(remove);
+      }
       return item;
     }),
   );
 }
+
+/** Removes a page from the session, here and in the session's graph, when its × is clicked. */
+pageList.addEventListener("click", async (event) => {
+  const remove = event.target.closest(".remove");
+  if (!remove) return;
+  remove.disabled = true;
+  const { status: code, body } = await ask({ type: "remove", url: remove.dataset.url });
+  if (code !== 200) {
+    remove.disabled = false;
+    sessionStatus.textContent = failure(code, body);
+  }
+  // On success, background.js updates storage, which redraws the list.
+});
 
 /** Copies a page's full URL when its revealed URL is clicked, and says so for a moment. */
 pageList.addEventListener("click", async (event) => {

@@ -191,6 +191,25 @@ async function recordPage(tabId, url, link) {
   }
 }
 
+/**
+ * Removes a page from the active session, or else the last one: from the session's graph on the
+ * server, then from the list here. A page the graph no longer has (404) is removed from the list too.
+ */
+async function removePage(url) {
+  const active = await recording();
+  const { lastSession } = await chrome.storage.local.get("lastSession");
+  const state = active ?? lastSession;
+  if (!state) return { status: 404, body: { error: "NOT_FOUND" } };
+  const answer = await call("/sessions/remove-page", { browsingSession: state.browsingSession, url });
+  if (answer.status !== 200 && answer.status !== 404) return answer;
+  const { [url]: _from, ...from } = state.from ?? {};
+  const { [url]: _newTab, ...newTab } = state.newTab ?? {};
+  const { [url]: _title, ...titles } = state.titles ?? {};
+  const kept = { ...state, visited: state.visited.filter((page) => page !== url), from, newTab, titles };
+  await chrome.storage.local.set(active ? { recording: kept } : { lastSession: kept });
+  return { status: 200, body: {} };
+}
+
 /*
  * Starting, stopping and recording run one at a time, so each page load sees the last page the one
  * before it set, and a visit still in flight cannot write a stopped session back into storage.
@@ -210,6 +229,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     else answer(inTurn(startSession));
   }
   else if (message?.type === "stop") answer(inTurn(stopSession));
+  else if (message?.type === "remove") answer(inTurn(() => removePage(message.url)));
   else return;
   return true; // The reply is sent asynchronously.
 });
