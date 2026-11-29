@@ -21,7 +21,8 @@ type ConnectionId = Connection["connection"];
  * and then the other page, and the page itself removed. These edits change only the session's own
  * graph. When it looks right, it is proposed to one of the user's projects, or to a new one.
  */
-const props = defineProps<{ session: string }>();
+/** `project`, when given, is the project the session was saved into: it is proposed there only. */
+const props = defineProps<{ session: string; project?: string }>();
 const emit = defineEmits<{ close: [] }>();
 const browsingSession = props.session as BrowsingSession;
 
@@ -44,7 +45,7 @@ onMounted(async () => {
   ]);
   if (!("failed" in listed)) info.value = listed.sessions.find((row) => row.browsingSession === browsingSession) ?? null;
   if (!("failed" in mine)) projects.value = [...mine.projects].sort((a, b) => a.name.localeCompare(b.name));
-  target.value = projects.value[0]?.project ?? NEW;
+  target.value = (props.project as ProjectId | undefined) ?? projects.value[0]?.project ?? NEW;
 });
 
 const title = computed(() => info.value?.name || "Untitled session");
@@ -113,6 +114,7 @@ const NEW = "new";
 const target = ref<ProjectId | typeof NEW>(NEW);
 const newName = ref("");
 const proposed = ref<{ project: ProjectId; name: string; merged: boolean } | null>(null);
+const savedInto = computed(() => (props.project ? (projects.value.find((row) => row.project === props.project) ?? null) : null));
 const canPropose = computed(
   () => !busy.value && !recording.value && (graph.value?.sources.length ?? 0) > 0 && (target.value !== NEW || newName.value.trim() !== ""),
 );
@@ -224,6 +226,10 @@ async function propose() {
       <template v-else-if="recording">
         <p class="quiet">This session is still recording. Save it in the extension, then propose it here.</p>
       </template>
+      <form v-else-if="project" class="propose-form" @submit.prevent="propose">
+        <p class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. Propose it so a reviewer can add it to the project's graph.</p>
+        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose to this project" }}</button>
+      </form>
       <form v-else class="propose-form" @submit.prevent="propose">
         <label class="field">
           Propose to
@@ -380,6 +386,11 @@ h4 {
 }
 .propose-form .button {
   min-height: 44px;
+}
+.into {
+  flex: 1;
+  min-width: 240px;
+  align-self: center;
 }
 .propose-form .grow {
   flex: 1;
