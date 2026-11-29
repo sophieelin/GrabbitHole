@@ -6,6 +6,7 @@ import GraphCanvas from "../graph/GraphCanvas.vue";
 import SourceSearch from "../graph/SourceSearch.vue";
 import { titleOf } from "../graph/labels.ts";
 import { copySourceUrls } from "../graph/sourceActions.ts";
+import ContributionHistory from "./ContributionHistory.vue";
 import type {
   Group,
   GroupId,
@@ -33,6 +34,9 @@ import SourcePanel from "./SourcePanel.vue";
 import { canSuggestGroups, type Suggestion } from "./suggest.ts";
 import SuggestDialog from "./SuggestDialog.vue";
 import ToolbarDropdown from "./ToolbarDropdown.vue";
+import type { GrabbitHoleWireHttp } from "../../../generated/wire.ts";
+
+
 
 /**
  * One project's research graph: the drawing, the selected source's details, the proposals waiting
@@ -47,14 +51,50 @@ const loadRefusal = ref("");
 const selectedId = ref<SourceId | null>(null);
 /** Which question the drawing answers: what we covered (by group) or how we got there (by path). */
 const mode = ref<"group" | "path">("group");
+/** Which section of the project is visible. */
+const projectView = ref<"graph" | "contributions">("graph");
+
+const contributionSection = ref<"mine" | "review">("mine");
+const reviewSection = ref<"pending" | "history">("pending");
+
 /** Shows a source in the other view, selected, so it is easy to find there. */
 function switchView(source: SourceId | null = selectedId.value) {
   selectedId.value = source;
   mode.value = mode.value === "group" ? "path" : "group";
 }
 const busy = ref(false);
+
 const refusal = ref("");
 const notice = ref("");
+
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Shows a temporary success message. */
+function showNotice(message: string) {
+  clearTimeout(noticeTimer);
+  notice.value = message;
+
+  noticeTimer = setTimeout(() => {
+    notice.value = "";
+  }, 4000);
+}
+
+
+/** Clears an existing success message and its timer. */
+function clearNotice() {
+  clearTimeout(noticeTimer);
+  notice.value = "";
+}
+
+/** Clear old confirmations when switching project views. */
+watch(projectView, () => {
+  clearNotice();
+});
+
+onBeforeUnmount(() => {
+  clearTimeout(noticeTimer);
+});
+
 const pending = ref<PendingProposal[]>([]);
 const people = ref<{ owner: UserId; members: Member[]; reviewers: UserId[] } | null>(null);
 const showPeople = ref(false);
@@ -63,6 +103,15 @@ const showGroups = ref(false);
 const groupRefusal = ref("");
 const canSuggest = ref(false);
 const showSuggest = ref(false);
+
+
+type HistoryProposal =
+  GrabbitHoleWireHttp["/projects/contributions/history"]["output"]["proposals"][number];
+
+const history = ref<HistoryProposal[]>([]);
+const historyLoading = ref(false);
+const historyError = ref("");
+
 
 /** Topic colors from the color study, given to groups in the order they were made. */
 const TOPIC_COLORS = ["#3e6a9a", "#286f6a", "#7b4f86", "#85601a", "#a84c6e"];
@@ -120,6 +169,30 @@ async function loadPending() {
   const result = await call("/projects/contributions/pending", api.projects.contributions.pending({ project }));
   if (!("failed" in result)) pending.value = result.proposals;
 }
+
+
+async function loadHistory() {
+  historyLoading.value = true;
+  historyError.value = "";
+
+  try {
+    const result = await call(
+      "/projects/contributions/history",
+      api.projects.contributions.history({ project }),
+    );
+
+    if ("failed" in result) {
+      historyError.value = result.failed;
+    } else {
+      history.value = result.proposals;
+    }
+  } catch {
+    historyError.value = "Could not load contribution history.";
+  } finally {
+    historyLoading.value = false;
+  }
+}
+
 async function loadPeople() {
   const result = await call("/projects/members", api.projects.members({ project }));
   if (!("failed" in result)) {
@@ -131,7 +204,18 @@ async function loadGroups() {
   if ("failed" in result) return;
   groups.value = result.groups;
 }
-onMounted(() => Promise.all([loadGraph(), loadPending(), loadPeople(), loadGroups(), canSuggestGroups().then((can) => (canSuggest.value = can))]));
+
+onMounted(() =>
+  Promise.all([
+    loadGraph(),
+    loadPending(),
+    loadHistory(),
+    loadPeople(),
+    loadGroups(),
+    canSuggestGroups().then((can) => (canSuggest.value = can)),
+  ]),
+);
+
 
 /** Sources in no group. Claude is only asked about these, so the button shows only when there are some. */
 const ungrouped = computed(() => graph.value?.sources.filter(({ source }) => !groupOf.value.has(source)).length ?? 0);
@@ -186,7 +270,7 @@ async function confirmDeleteGroup() {
       ? `Deleted ${doomed.name}.`
       : `Deleted ${doomed.name}. ${doomed.count === 1 ? "Its source is" : `Its ${doomed.count} sources are`} now ungrouped.`;
   if (selecting.value) say(message);
-  else notice.value = message;
+  else showNotice(message);
 }
 /**
  * A source chosen from the search: selected (which opens its panel) in the current view, then brought
@@ -242,13 +326,15 @@ async function newGroupForSelected(name: string) {
 async function propose(path: string, request: Promise<{ proposal: ProposalId } | { error: string }>) {
   busy.value = true;
   refusal.value = "";
-  notice.value = "";
+  clearNotice();
   const result = await call(path, request);
   busy.value = false;
   if ("failed" in result) refusal.value = result.failed;
   else {
-    notice.value = "Proposed. A reviewer decides whether it goes into the graph.";
+    showNotice("Proposal submitted. A reviewer will review your changes.");
     await loadPending();
+    await loadHistory(); 
+
   }
 }
 
@@ -328,7 +414,7 @@ async function confirmRemoval() {
   }
   busy.value = true;
   refusal.value = "";
-  notice.value = "";
+ clearNotice();
   const batch = crypto.randomUUID();
   let failed = 0;
   let reason = "";
@@ -348,6 +434,7 @@ async function confirmRemoval() {
   // retry, and if nothing could be proposed the selection is kept as it was.
   if (proposedIds.length > 0) unpick([...proposedIds, ...alreadyProposed]);
   await loadPending();
+  await loadHistory();
   const proposed = sources.length - failed;
   const message =
     failed > 0
@@ -356,7 +443,7 @@ async function confirmRemoval() {
   // Shown once: in the selection toolbar while selecting (where the action was taken), otherwise in the bar below the graph.
   if (selecting.value) say(message, failed > 0);
   else if (failed > 0) refusal.value = message;
-  else notice.value = message;
+  else showNotice(message);
 }
 function proposeRemoval() {
   if (selected.value !== null) askRemoval(selected.value.source);
@@ -607,10 +694,37 @@ function addsExistingLink(proposal: ProposalId) {
   }
 }
 
+
+async function withdrawProposal(proposal: ProposalId) {
+  busy.value = true;
+  refusal.value = "";
+  clearNotice();
+
+  try {
+    const result = await call(
+      "/projects/contributions/withdraw",
+      api.projects.contributions.withdraw({ proposal }),
+    );
+
+    if ("failed" in result) {
+      refusal.value = result.failed;
+    } else {
+      showNotice("Proposal withdrawn.");
+    }
+  } catch {
+    refusal.value = "Could not withdraw the proposal.";
+  } finally {
+    busy.value = false;
+  }
+
+  await Promise.all([loadPending(), loadHistory()]);
+}
+
+
 async function decide(proposal: ProposalId, accepted: boolean, reason = "") {
   busy.value = true;
   refusal.value = "";
-  notice.value = "";
+  clearNotice();
   const result = accepted
     ? await call("/projects/contributions/accept", api.projects.contributions.accept({ proposal }))
     : await call("/projects/contributions/reject", api.projects.contributions.reject({ proposal, reason }));
@@ -618,9 +732,14 @@ async function decide(proposal: ProposalId, accepted: boolean, reason = "") {
   if (accepted && "failed" in result && addsExistingLink(proposal)) result.failed = "That link is already in the graph. Reject the proposal instead.";
   busy.value = false;
   if ("failed" in result) refusal.value = result.failed;
-  else notice.value = accepted ? "Accepted. The graph is updated." : "Rejected.";
+  else showNotice(accepted ? "Accepted. The graph is updated." : "Rejected.");
   // An accepted removal also takes the source out of its group.
-  await Promise.all([loadPending(), accepted ? loadGraph() : null, accepted ? loadGroups() : null]);
+  await Promise.all([
+  loadPending(),
+  loadHistory(),
+  accepted ? loadGraph() : null,
+  accepted ? loadGroups() : null,
+]);
 }
 
 /**
@@ -631,7 +750,7 @@ async function decide(proposal: ProposalId, accepted: boolean, reason = "") {
 async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
   busy.value = true;
   refusal.value = "";
-  notice.value = "";
+  clearNotice();
   let removed = 0;
   let kept = 0;
   let alreadyReviewed = 0;
@@ -681,9 +800,20 @@ async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
     alreadyReviewed > 0 ? `${alreadyReviewed} ${alreadyReviewed === 1 ? "was" : "were"} already reviewed` : null,
   ].filter((part) => part !== null);
   const summary = done.length > 0 ? `${done.join(", ").replace(/^./, (first) => first.toUpperCase())}.` : "";
-  if (failures.length > 0) refusal.value = `${summary} ${failures.length} could not be decided: ${failures[0]}`.trim();
-  else if (summary) notice.value = summary;
-  await Promise.all([loadPending(), loadGraph(), loadGroups()]);
+  
+if (failures.length > 0) {
+  refusal.value =
+    `${summary} ${failures.length} could not be decided: ${failures[0]}`.trim();
+} else if (summary) {
+  showNotice(summary);
+}
+
+  await Promise.all([
+  loadPending(),
+  loadHistory(),
+  loadGraph(),
+  loadGroups(),
+]);
 }
 </script>
 
@@ -691,8 +821,36 @@ async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
   <section class="page">
     <header class="heading">
       <div>
-        <a class="back" href="#/">← All projects</a>
-        <h1>{{ graph?.name ?? "Project" }}</h1>
+        
+<a class="back" href="#/">← All projects</a>
+
+<div class="project-title-row">
+  <h1>{{ graph?.name ?? "Project" }}</h1>
+
+  <nav class="project-tabs" aria-label="Project sections">
+    <button
+      type="button"
+      :class="{ active: projectView === 'graph' }"
+      :aria-current="projectView === 'graph' ? 'page' : undefined"
+      @click="projectView = 'graph'"
+    >
+      Research graph
+    </button>
+
+    <button
+      type="button"
+      :class="{ active: projectView === 'contributions' }"
+      :aria-current="projectView === 'contributions' ? 'page' : undefined"
+      @click="projectView = 'contributions'"
+    >
+      Contributions
+      <!-- <span v-if="pending.length" class="tab-count">
+        {{ pending.length }}
+      </span> -->
+    </button>
+  </nav>
+</div>
+
       </div>
       <div v-if="graph" class="tools">
         <p class="counts">
@@ -710,7 +868,7 @@ async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
     <p v-if="loadRefusal" class="refusal" role="alert">{{ loadRefusal }}</p>
     <p v-else-if="graph === null" class="quiet">Loading the graph…</p>
 
-    <div v-else class="frame">
+    <div v-else-if="projectView === 'graph'" class="frame">
       <div class="workspace">
         <div v-if="graph.sources.length === 0" class="empty">
           <h2>No sources yet</h2>
@@ -834,9 +992,125 @@ async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
           @propose-connection-removal="proposeConnectionRemoval"
         />
       </div>
-      <p v-if="groupRefusal && !showGroups && !showSuggest && renamingGroup === null" class="refusal bar" role="alert">{{ groupRefusal }}</p>
-      <p v-else-if="refusal && proposals.length === 0" class="refusal bar" role="alert">{{ refusal }}</p>
-      <p v-else-if="notice" class="notice bar" role="status">{{ notice }}</p>
+      
+<p
+  v-if="groupRefusal && !showGroups && !showSuggest && renamingGroup === null"
+  class="refusal bar"
+  role="alert"
+>
+  {{ groupRefusal }}
+</p>
+
+
+<div v-else-if="refusal" class="refusal bar" role="alert">
+  <span>{{ refusal }}</span>
+
+  <button
+    type="button"
+    class="dismiss-message"
+    aria-label="Dismiss error"
+    @click="refusal = ''"
+  >
+    ×
+  </button>
+</div>
+
+
+<div v-else-if="notice" class="notice bar" role="status">
+  <span>{{ notice }}</span>
+
+  <button
+    v-if="notice.startsWith('Proposal submitted')"
+    type="button"
+    class="contribution-link"
+    @click="
+      projectView = 'contributions';
+      contributionSection = 'mine';
+    "
+  >
+    View my contributions →
+  </button>
+</div>
+
+
+</div>
+
+<!-- Dedicated Contributions view -->
+
+<div v-else class="contributions-page">
+  <nav class="contribution-tabs" aria-label="Contribution sections">
+    <button
+      type="button"
+      :class="{ active: contributionSection === 'mine' }"
+      :aria-pressed="contributionSection === 'mine'"
+      @click="contributionSection = 'mine'"
+    >
+      My contributions
+    </button>
+
+    <button
+      v-if="canReview"
+      type="button"
+      :class="{ active: contributionSection === 'review' }"
+      :aria-pressed="contributionSection === 'review'"
+      @click="contributionSection = 'review'"
+    >
+      Review contributions
+    </button>
+  </nav>
+
+  <p v-if="refusal" class="refusal" role="alert">
+    {{ refusal }}
+  </p>
+
+  <p v-else-if="notice" class="notice" role="status">
+    {{ notice }}
+  </p>
+
+  <template v-if="contributionSection === 'mine' || !canReview">
+    <p class="contributions-intro">
+      Track the proposals you've submitted and see reviewer feedback.
+    </p>
+
+    <ContributionHistory
+      v-if="graph"
+      mode="mine"
+      :graph="graph"
+      :proposals="history"
+      :members="people?.members ?? []"
+      :current-user="myId"
+      :busy="busy"
+      :loading="historyLoading"
+      :error="historyError"
+      @withdraw="withdrawProposal"
+    />
+  </template>
+
+  <template v-else>
+    <div class="review-tabs" role="group" aria-label="Review sections">
+      <button
+        type="button"
+        :class="{ active: reviewSection === 'pending' }"
+        :aria-pressed="reviewSection === 'pending'"
+        @click="reviewSection = 'pending'"
+      >
+        Pending review
+        <span v-if="proposals.length" class="review-count">
+          {{ proposals.length }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        :class="{ active: reviewSection === 'history' }"
+        :aria-pressed="reviewSection === 'history'"
+        @click="reviewSection = 'history'"
+      >
+        Review history
+      </button>
+    </div>
+
+    <template v-if="reviewSection === 'pending'">
       <ProposalList
         v-if="proposals.length"
         :proposals="proposals"
@@ -847,8 +1121,30 @@ async function decideBatch(accept: ProposalId[], reject: ProposalId[]) {
         @reject="(proposal, reason) => decide(proposal, false, reason)"
         @decide-batch="decideBatch"
       />
-    </div>
-    <GroupsDialog
+
+      <p v-else class="quiet">
+        No proposals are waiting for review.
+      </p>
+    </template>
+
+    <ContributionHistory
+      v-else-if="graph"
+      mode="review-history"
+      :graph="graph"
+      :proposals="history"
+      :members="people?.members ?? []"
+      :current-user="myId"
+      :busy="busy"
+      :loading="historyLoading"
+      :error="historyError"
+      @withdraw="withdrawProposal"
+    />
+  </template>
+</div>
+
+
+<GroupsDialog
+
       v-if="showGroups && graph"
       :name="graph.name"
       :groups="groupStyles"
@@ -1340,6 +1636,187 @@ h1 {
   background: var(--color-page);
   border-color: var(--color-text);
 }
+
+
+.project-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 4px;
+}
+
+.project-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.project-tabs button:hover {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.project-tabs button.active {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-surface);
+}
+
+.tab-count {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.contributions-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.contributions-page h2 {
+  font-family: var(--font-title);
+  font-size: var(--text-2xl);
+  margin-bottom: 8px;
+}
+
+.contributions-intro {
+  margin-bottom: 20px;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+
+.contribution-tabs {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.contribution-tabs button {
+  padding: 12px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.contribution-tabs button.active {
+  color: var(--color-text);
+  border-bottom-color: var(--color-text);
+}
+
+.review-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.review-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.review-tabs button.active {
+  background: var(--color-text);
+  color: var(--color-surface);
+  border-color: var(--color-text);
+}
+
+.review-count {
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+
+.contribution-link {
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.contribution-link:hover {
+  color: var(--color-text);
+}
+
+
+.dismiss-message {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.notice.bar,
+.refusal.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+
+
+
+@media (max-width: 800px) {
+  .project-title-row {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .contributions-page {
+    padding: 16px;
+  }
+}
+
 
 @media (max-width: 800px) {
   .page {
