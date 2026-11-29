@@ -41,11 +41,17 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
-      // The page's title, or its URL until the title arrives (or for a page with none).
+      // The page's title, or its URL until the title arrives (or for a page with none). Chrome shows
+      // no tooltips in the side panel, so a titled page reveals its URL below the title on hover.
       const title = titles[url]?.trim();
       item.textContent = title || shortUrl(url);
-      if (title) item.className = "titled";
-      item.title = url;
+      if (title) {
+        item.className = "titled";
+        const link = document.createElement("span");
+        link.className = "url";
+        link.textContent = shortUrl(url);
+        item.append(link);
+      }
       const source = from[url];
       const sourceNumber = source && `#${visited.indexOf(source) + 1}`;
       let text = null;
