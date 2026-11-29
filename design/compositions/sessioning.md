@@ -24,6 +24,8 @@ Before proposing a session, its owner can [remove a page from its graph](reactio
 
 The owner can also [connect two of the session's pages](reaction:sessioning.browsing.AddConnection) by hand, for a link between them that the browsing did not record. Both pages are named by URL, `sourceUrl` and `url`, found with `DiscoveryLinking._sourceByUrl`, and connected with `DiscoveryLinking.addConnection`, credited to the owner. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`, and a connection the graph already has is refused by DiscoveryLinking with `CONNECTION_EXISTS`. The owner check is the same as for recording.
 
+To return to an earlier session, the signed-in user [lists their sessions](reaction:sessioning.browsing.ListSessions) and gets [each of their own sessions with its status](former:the browsing sessions of (user)), most recently started first, from `Sessioning._sessions`. Only the caller's own sessions are listed, so no one sees another user's browsing.
+
 To review a session, its owner [reads the session's graph](reaction:sessioning.browsing.GetSessionGraph), found with `Sessioning._getItem`. It responds with the same [research graph](former:the research graph (graph)) as a project's main graph, so the frontend draws both the same way. The request names a session, never a graph, so a caller can read only a graph that Sessioning associates with a session of their own. Anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`. A session with no associated graph gets `SESSION_GRAPH_NOT_FOUND`; this happens only if [creating the session's graph](reaction:sessioning.recording.CreateSessionGraph) failed.
 
 ```endpoints
@@ -32,5 +34,6 @@ sessioning.browsing.RecordVisit at /sessions/visit
 sessioning.browsing.StopSession at /sessions/stop
 sessioning.browsing.RemovePage at /sessions/remove-page
 sessioning.browsing.AddConnection at /sessions/add-connection
+sessioning.browsing.ListSessions at /sessions/list
 sessioning.browsing.GetSessionGraph at /sessions/graph
 ```

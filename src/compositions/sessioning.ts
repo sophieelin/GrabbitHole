@@ -1,5 +1,5 @@
 import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
-import { no, reaction, when, where } from "@mit-sdg/sync-engine/language";
+import { each, former, no, reaction, when, where } from "@mit-sdg/sync-engine/language";
 import { concepts } from "../concepts.ts";
 import { ResearchGraph } from "./project-graphs.ts";
 import { textInput } from "./reusable/inputs.ts";
@@ -136,6 +136,21 @@ const StopSession = endpoint(
           .then(respond({ error: "SESSION_NOT_FOUND" }))
           .named("unknownSession"),
       ),
+  { validators: { input: textInput } },
+);
+
+/** A user's own browsing sessions, most recently started first, each with its status. */
+const SessionsOf = former("the browsing sessions of (user)", ({ user }, { browsingSession, status }) =>
+  each(Sessioning._sessions({ user }).is({ session: browsingSession, status })).form({ browsingSession, status }),
+);
+
+/** The signed-in user lists their own browsing sessions, so they can return to one to review it. */
+const ListSessions = endpoint(
+  "/sessions/list",
+  ({ session, user }) =>
+    receive({ session })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(respond({ sessions: SessionsOf({ user }) })),
   { validators: { input: textInput } },
 );
 
@@ -286,5 +301,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, RemovePage, AddConnection, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, RemovePage, AddConnection, ListSessions, GetSessionGraph },
 };

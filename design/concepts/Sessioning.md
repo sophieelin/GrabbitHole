@@ -96,6 +96,9 @@ stopSession(session: Session) : returns ()
 _session(session: Session) : optional (user: User, status: Status)
   Returns the session's user and status, or no row for an unknown session.
 
+_sessions(user: User) : many (session: Session, status: Status)
+  Returns each of the user's sessions with its status, most recently started first. Returns no rows for a user with no sessions.
+
 _getItem(session: Session) : optional (item: Item)
   Returns the item associated with the session, or no row if the session is unknown or has none.
 

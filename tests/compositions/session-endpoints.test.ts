@@ -269,6 +269,33 @@ describe("Connecting two pages of a session", () => {
   });
 });
 
+describe("Listing browsing sessions", () => {
+  test("the signed-in user sees only their own sessions, newest first, with status", async () => {
+    const { api, researcher, other, start } = await setup();
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({ sessions: [] });
+
+    const first = await start();
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession: first }));
+    await Bun.sleep(2);
+    const second = await start();
+    ok(await api["/sessions/start"]({ session: other.session }));
+
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({
+      sessions: [
+        { browsingSession: second, status: "ACTIVE" },
+        { browsingSession: first, status: "STOPPED" },
+      ],
+    });
+  });
+
+  test("a caller who is not signed in cannot list sessions", async () => {
+    const { api, researcher } = await setup();
+    ok(await api.auth.logout({ session: researcher.session }));
+
+    expect(await api["/sessions/list"]({ session: researcher.session })).toEqual({ error: "NOT_SIGNED_IN" });
+  });
+});
+
 describe("Reading a session's graph", () => {
   test("the owner sees the session's sources and connections, with contributors", async () => {
     const { application, api, researcher, start } = await setup();

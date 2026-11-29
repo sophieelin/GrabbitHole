@@ -58,6 +58,21 @@ describe("Sessioning", () => {
     ]);
   });
 
+  test("_sessions lists only the user's own sessions, most recently started first", async () => {
+    const { sessioning } = await setup();
+    expect(await sessioning._sessions({ user: dylan })).toEqual([]);
+    const { session: first } = await sessioning.startSession({ user: dylan });
+    await sessioning.stopSession({ session: first });
+    await Bun.sleep(2);
+    const { session: second } = await sessioning.startSession({ user: dylan });
+    await sessioning.startSession({ user: "amber" as User });
+
+    expect(await sessioning._sessions({ user: dylan })).toEqual([
+      { session: second, status: "ACTIVE" },
+      { session: first, status: "STOPPED" },
+    ]);
+  });
+
   test("a sourceUrl not yet visited is added to the visited URLs too", async () => {
     const { sessioning } = await setup();
     const { session } = await sessioning.startSession({ user: dylan });

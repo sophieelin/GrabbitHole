@@ -16,7 +16,8 @@ const STOPPED = "This session has stopped.";
  * recorded; `$addToSet` appends only URLs that are not already there. Each connection is its own
  * document, and a unique index on session, source, and destination enforces the rule that no two
  * connections share all three. A connection's ObjectId `_id` is used only to sort by when it was
- * recorded. A unique index on `item`, applied only to sessions that have one, enforces the rule
+ * recorded. A session's `started` time is likewise used only to sort a user's sessions; sessions
+ * stored before it existed have none and sort last. A unique index on `item`, applied only to sessions that have one, enforces the rule
  * that each item belongs to at most one session.
  */
 
@@ -26,6 +27,7 @@ interface SessionDocument<User, Item> {
   status: Status;
   visited: string[];
   item?: Item;
+  started?: Date;
 }
 
 interface ConnectionDocument {
@@ -61,7 +63,7 @@ export class SessioningConcept<User extends string, Item extends string> {
 
   async startSession({ user }: { user: User }) {
     const session = crypto.randomUUID() as Session;
-    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", visited: [] });
+    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", visited: [], started: new Date() });
     return { session };
   }
 
@@ -132,6 +134,14 @@ export class SessioningConcept<User extends string, Item extends string> {
   async _session({ session }: { session: Session }) {
     const found = await this.sessions.findOne({ _id: session });
     return found === null ? [] : [{ user: found.user, status: found.status }];
+  }
+
+  async _sessions({ user }: { user: User }) {
+    const found = await this.sessions
+      .find({ user } as Filter<SessionDocument<User, Item>>)
+      .sort({ started: -1, _id: 1 })
+      .toArray();
+    return found.map(({ _id, status }) => ({ session: _id, status }));
   }
 
   async _getItem({ session }: { session: Session }) {
