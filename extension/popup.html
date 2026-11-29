@@ -29,7 +29,9 @@
       #pages li::before { content: counter(page); position: absolute; left: 0; width: 18px; text-align: right; color: var(--grey); }
       #pages li.titled { font: 13px/1.35 "Times New Roman", Times, serif; }
       #pages .url { display: block; max-height: 0; opacity: 0; overflow: hidden; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--grey); transition: max-height 160ms ease, opacity 160ms ease, margin-top 160ms ease; }
-      #pages li.titled:hover .url { max-height: 4.5em; opacity: 1; margin-top: 2px; }
+      /* Opens after a second of hovering, and closes at once when the pointer leaves. */
+      #pages li.titled:hover .url { max-height: 4.5em; opacity: 1; margin-top: 2px; transition-delay: 1s; cursor: copy; }
+      #pages .url:hover { color: var(--ink); }
       @media (prefers-reduced-motion: reduce) { #pages .url { transition: none; } }
       #pages .from { display: block; margin-top: 1px; font: italic 12px "Times New Roman", Times, serif; color: var(--grey); }
       #existing { margin-top: 14px; }

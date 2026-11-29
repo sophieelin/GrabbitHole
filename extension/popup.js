@@ -42,7 +42,8 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
     ...visited.map((url, index) => {
       const item = document.createElement("li");
       // The page's title, or its URL until the title arrives (or for a page with none). Chrome shows
-      // no tooltips in the side panel, so a titled page reveals its URL below the title on hover.
+      // no tooltips in the side panel, so a titled page reveals its URL below the title after a
+      // second of hovering. Clicking the URL copies it.
       const title = titles[url]?.trim();
       item.textContent = title || shortUrl(url);
       if (title) {
@@ -50,6 +51,8 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
         const link = document.createElement("span");
         link.className = "url";
         link.textContent = shortUrl(url);
+        link.dataset.url = url;
+        link.title = "Copy URL";
         item.append(link);
       }
       const source = from[url];
@@ -67,6 +70,20 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
     }),
   );
 }
+
+/** Copies a page's full URL when its revealed URL is clicked, and says so for a moment. */
+pageList.addEventListener("click", async (event) => {
+  const link = event.target.closest(".url");
+  if (!link) return;
+  const shown = link.textContent;
+  try {
+    await navigator.clipboard.writeText(link.dataset.url);
+    link.textContent = "Copied";
+  } catch {
+    link.textContent = "Couldn't copy";
+  }
+  setTimeout(() => (link.textContent = shown), 1200);
+});
 
 /** Shows Start or Stop, depending on whether a session is recording, and the session's pages. */
 async function showSession() {
