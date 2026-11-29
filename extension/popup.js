@@ -262,9 +262,10 @@ saveForm.addEventListener("submit", async (event) => {
     return;
   }
   const projectName = creating ? newProject : projectSelect.selectedOptions[0]?.textContent;
-  const { status: code, body } = await ask({ type: "save", name, project: creating ? undefined : projectSelect.value, newProject });
-  // 404 and 409: the server no longer has the session, or it had already stopped. Either way it is over.
-  if ([200, 404, 409].includes(code)) {
+  const { status: code, body, notSaved } = await ask({ type: "save", name, project: creating ? undefined : projectSelect.value, newProject });
+  // Stopping may answer 404 or 409: the server no longer has the session, or it had already
+  // stopped. Either way it is over. A refusal while saving it into the project is shown instead.
+  if (!notSaved && [200, 404, 409].includes(code)) {
     sessionStatus.textContent = `Saved ${name ? `“${name}” ` : ""}into ${projectName}.`;
     nameInput.value = "";
     newProjectInput.value = "";

@@ -116,20 +116,22 @@ async function forget(state) {
 async function saveSession({ name, project, newProject }) {
   const state = await recording();
   if (!state) return { status: 200, body: {} };
+  // A refusal before the session stops is marked, so the panel shows it rather than "Saved".
+  const refused = (answer) => ({ ...answer, notSaved: true });
   let projectName = newProject?.trim();
   if (projectName) {
     const created = await call("/projects/create", { name: projectName });
-    if (created.status !== 200) return created;
+    if (created.status !== 200) return refused(created);
     project = created.body.project;
   }
-  if (!project) return { status: 0, body: { error: "Choose a project to save this session into." } };
+  if (!project) return refused({ status: 0, body: { error: "Choose a project to save this session into." } });
   const trimmed = name?.trim();
   if (trimmed) {
     const named = await call("/sessions/name", { browsingSession: state.browsingSession, name: trimmed });
-    if (named.status !== 200) return named;
+    if (named.status !== 200) return refused(named);
   }
   const filed = await call("/sessions/save-to", { browsingSession: state.browsingSession, project });
-  if (filed.status !== 200) return filed;
+  if (filed.status !== 200) return refused(filed);
   await chrome.storage.local.set({ recording: { ...state, name: trimmed || undefined, project } });
   return stopSession();
 }
