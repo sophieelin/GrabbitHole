@@ -221,6 +221,42 @@ const NameSession = endpoint(
   { validators: { input: textInput } },
 );
 
+/** A user's own sessions saved in a project, most recently started first, each with its status and name. */
+const SessionsIn = former(
+  "the browsing sessions of (user) saved in (project)",
+  ({ user, project }, { browsingSession, status, name }) =>
+    each(Sessioning._sessionsIn({ user, folder: project }).is({ session: browsingSession, status, name })).form({
+      browsingSession,
+      status,
+      name,
+    }),
+);
+
+/**
+ * A member lists the sessions they saved in the project, to review and propose one. Only their own
+ * sessions are listed; other members' saved sessions stay private until proposed.
+ */
+const ListProjectSessions = endpoint(
+  "/projects/sessions",
+  ({ session, user, project }) =>
+    receive({ session, project })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(Collaborating._canView({ project, user }).is({ allowed: true }))
+          .then(respond({ sessions: SessionsIn({ user, project }) }))
+          .named("member"),
+
+        where(Collaborating._project({ project }).is({}), Collaborating._canView({ project, user }).is({ allowed: false }))
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+        where(no(Collaborating._project({ project })))
+          .then(respond({ error: "PROJECT_NOT_FOUND" }))
+          .named("unknownProject"),
+      ),
+  { validators: { input: textInput } },
+);
+
 /** The signed-in user lists their own browsing sessions, so they can return to one to review it. */
 const ListSessions = endpoint(
   "/sessions/list",
@@ -417,5 +453,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, ListSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, ListSessions, ListProjectSessions, GetSessionGraph },
 };

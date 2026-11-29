@@ -346,6 +346,17 @@ Former "the browsing sessions of (user)" — inputs (user); bindings (browsingSe
       status
 ```
 
+### the browsing sessions of (user) saved in (project)
+
+```former
+Former "the browsing sessions of (user) saved in (project)" — inputs (user, project); bindings (browsingSession, status, name); promises exactly one record — forms:
+  each Sessioning._sessionsIn (folder: project, user) has (name, session: browsingSession, status)
+    form a record of
+      browsingSession
+      name
+      status
+```
+
 ### the groups of (graph)
 
 ```former
@@ -3682,7 +3693,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/add-connection", requestId, session, sourceUrl, url)
@@ -3694,7 +3705,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3712,7 +3723,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3728,7 +3739,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3745,7 +3756,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3761,7 +3772,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3779,7 +3790,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when DiscoveryLinking.addConnection (contributor: user, destination, graph, source), asked by sessioning.browsing.AddConnection:owner#2
@@ -3793,7 +3804,7 @@ then
 
 Authored path: `sessioning.browsing.AddConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 25.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.AddConnection
@@ -3808,8 +3819,8 @@ then
 
 Authored path: `sessioning.browsing.GetSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 50.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/graph", requestId, session)
@@ -3821,8 +3832,8 @@ then
 
 Authored path: `sessioning.browsing.GetSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.GetSessionGraph
@@ -3838,8 +3849,8 @@ then
 
 Authored path: `sessioning.browsing.GetSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.GetSessionGraph
@@ -3855,8 +3866,8 @@ then
 
 Authored path: `sessioning.browsing.GetSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.GetSessionGraph
@@ -3872,8 +3883,8 @@ then
 
 Authored path: `sessioning.browsing.GetSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.GetSessionGraph
@@ -3884,11 +3895,69 @@ then
   RequestBoundary.respond (error: "SESSION_NOT_FOUND", requestId)
 ```
 
+### sessioning.browsing.ListProjectSessions
+
+Authored path: `sessioning.browsing.ListProjectSessions`.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 49.
+
+```reaction
+when RequestBoundary.request (path: "/projects/sessions", project, requestId, session)
+then
+  SignIn.use (session)
+```
+
+### sessioning.browsing.ListProjectSessions:member#2
+
+Authored path: `sessioning.browsing.ListProjectSessions`.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 49.
+
+```reaction
+when SignIn.use (session, subject: user), asked by sessioning.browsing.ListProjectSessions
+where
+  earlier, RequestBoundary.request (path: "/projects/sessions", project, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+then
+  RequestBoundary.respond (requestId, sessions: former "the browsing sessions of (user) saved in (project)" with (project, user))
+```
+
+### sessioning.browsing.ListProjectSessions:notMember#2
+
+Authored path: `sessioning.browsing.ListProjectSessions`.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 49.
+
+```reaction
+when SignIn.use (session, subject: user), asked by sessioning.browsing.ListProjectSessions
+where
+  earlier, RequestBoundary.request (path: "/projects/sessions", project, requestId, session)
+  Collaborating._project (project)
+  Collaborating._canView (project, user) has (allowed: false)
+then
+  RequestBoundary.respond (error: "FORBIDDEN", requestId)
+```
+
+### sessioning.browsing.ListProjectSessions:unknownProject#2
+
+Authored path: `sessioning.browsing.ListProjectSessions`.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 49.
+
+```reaction
+when SignIn.use (session, subject: user), asked by sessioning.browsing.ListProjectSessions
+where
+  earlier, RequestBoundary.request (path: "/projects/sessions", project, requestId, session)
+  no Collaborating._project (project)
+then
+  RequestBoundary.respond (error: "PROJECT_NOT_FOUND", requestId)
+```
+
 ### sessioning.browsing.ListSessions
 
 Authored path: `sessioning.browsing.ListSessions`.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 48.
 
 ```reaction
 when RequestBoundary.request (path: "/sessions/list", requestId, session)
@@ -3899,8 +3968,8 @@ then
 ### sessioning.browsing.ListSessions#2
 
 Authored path: `sessioning.browsing.ListSessions`.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 33.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 46.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 48.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.ListSessions
@@ -3914,7 +3983,7 @@ then
 
 Authored path: `sessioning.browsing.NameSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 31.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
 
 ```reaction
 when RequestBoundary.request (browsingSession, name, path: "/sessions/name", requestId, session)
@@ -3926,7 +3995,7 @@ then
 
 Authored path: `sessioning.browsing.NameSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 31.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.NameSession
@@ -3942,7 +4011,7 @@ then
 
 Authored path: `sessioning.browsing.NameSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 31.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.NameSession
@@ -3957,7 +4026,7 @@ then
 
 Authored path: `sessioning.browsing.NameSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 31.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
 
 ```reaction
 when Sessioning.nameSession (name, session: browsingSession), asked by sessioning.browsing.NameSession:owner#2
@@ -3971,7 +4040,7 @@ then
 
 Authored path: `sessioning.browsing.NameSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 31.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.NameSession
@@ -3986,7 +4055,7 @@ then
 
 Authored path: `sessioning.browsing.RecordVisit`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 19.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 39.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/visit", requestId, session, sourceUrl, url)
@@ -3998,7 +4067,7 @@ then
 
 Authored path: `sessioning.browsing.RecordVisit`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 19.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 39.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RecordVisit
@@ -4014,7 +4083,7 @@ then
 
 Authored path: `sessioning.browsing.RecordVisit`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 19.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 39.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RecordVisit
@@ -4029,7 +4098,7 @@ then
 
 Authored path: `sessioning.browsing.RecordVisit`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 19.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 39.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
 
 ```reaction
 when Sessioning.recordVisit (session: browsingSession, sourceUrl, url), asked by sessioning.browsing.RecordVisit:owner#2
@@ -4043,7 +4112,7 @@ then
 
 Authored path: `sessioning.browsing.RecordVisit`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 19.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 39.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 41.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RecordVisit
@@ -4058,7 +4127,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when RequestBoundary.request (browsingSession, connection, path: "/sessions/remove-connection", requestId, session)
@@ -4070,7 +4139,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemoveConnection
@@ -4086,7 +4155,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemoveConnection
@@ -4102,7 +4171,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemoveConnection
@@ -4118,7 +4187,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when DiscoveryLinking.removeConnection (connection, graph), asked by sessioning.browsing.RemoveConnection:owner#2
@@ -4132,7 +4201,7 @@ then
 
 Authored path: `sessioning.browsing.RemoveConnection`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 27.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 47.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemoveConnection
@@ -4147,7 +4216,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/remove-page", requestId, session, url)
@@ -4159,7 +4228,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemovePage
@@ -4175,7 +4244,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemovePage
@@ -4192,7 +4261,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemovePage
@@ -4208,7 +4277,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemovePage
@@ -4225,7 +4294,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when DiscoveryLinking.removeSource (graph, source), asked by sessioning.browsing.RemovePage:owner#2
@@ -4239,7 +4308,7 @@ then
 
 Authored path: `sessioning.browsing.RemovePage`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 23.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 43.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 45.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.RemovePage
@@ -4254,7 +4323,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/save-to", project, requestId, session)
@@ -4266,7 +4335,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.SaveToProject
@@ -4283,7 +4352,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.SaveToProject
@@ -4299,7 +4368,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.SaveToProject
@@ -4315,7 +4384,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when Sessioning.fileSession (folder: project, session: browsingSession), asked by sessioning.browsing.SaveToProject:ownerAndMember#2
@@ -4329,7 +4398,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.SaveToProject
@@ -4345,7 +4414,7 @@ then
 
 Authored path: `sessioning.browsing.SaveToProject`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 29.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.SaveToProject
@@ -4361,7 +4430,7 @@ then
 Authored path: `sessioning.browsing.StartSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 11.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 38.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
 
 ```reaction
 when RequestBoundary.request (path: "/sessions/start", requestId, session)
@@ -4374,7 +4443,7 @@ then
 Authored path: `sessioning.browsing.StartSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 11.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 38.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.StartSession
@@ -4387,7 +4456,7 @@ then
 Authored path: `sessioning.browsing.StartSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 11.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 38.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
 
 ```reaction
 when Sessioning.startSession (user, session: browsingSession), asked by sessioning.browsing.StartSession#2
@@ -4404,7 +4473,7 @@ then
 Authored path: `sessioning.browsing.StartSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 11.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 38.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
 
 ```reaction
 when Sessioning.startSession (user, session: browsingSession), asked by sessioning.browsing.StartSession#2
@@ -4420,7 +4489,7 @@ then
 
 Authored path: `sessioning.browsing.StopSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 21.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
 
 ```reaction
 when RequestBoundary.request (browsingSession, path: "/sessions/stop", requestId, session)
@@ -4432,7 +4501,7 @@ then
 
 Authored path: `sessioning.browsing.StopSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 21.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.StopSession
@@ -4448,7 +4517,7 @@ then
 
 Authored path: `sessioning.browsing.StopSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 21.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.StopSession
@@ -4463,7 +4532,7 @@ then
 
 Authored path: `sessioning.browsing.StopSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 21.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
 
 ```reaction
 when Sessioning.stopSession (session: browsingSession), asked by sessioning.browsing.StopSession:owner#2
@@ -4477,7 +4546,7 @@ then
 
 Authored path: `sessioning.browsing.StopSession`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 21.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 40.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by sessioning.browsing.StopSession
@@ -4493,7 +4562,7 @@ then
 Authored path: `sessioning.recording.CreateSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 5.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
 
 ```reaction
 when Sessioning.startSession (session)
@@ -4506,7 +4575,7 @@ then
 Authored path: `sessioning.recording.CreateSessionGraph`.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 5.
 - Covered by [Sessioning](../design/compositions/sessioning.md), line 17.
-- Covered by [Sessioning](../design/compositions/sessioning.md), line 35.
+- Covered by [Sessioning](../design/compositions/sessioning.md), line 37.
 
 ```reaction
 when DiscoveryLinking.createGraph (name: "Research Session", graph), asked by sessioning.recording.CreateSessionGraph
@@ -4609,6 +4678,7 @@ not listed here have no explicit input contract.
 - `/projects/mine` — requires `session`
 - `/projects/reviewers/grant` — requires `member`, `project`, `session`
 - `/projects/reviewers/revoke` — requires `member`, `project`, `session`
+- `/projects/sessions` — requires `project`, `session`
 - `/projects/with-page` — requires `session`, `url`
 - `/sessions/add-connection` — requires `browsingSession`, `session`, `sourceUrl`, `url`
 - `/sessions/graph` — requires `browsingSession`, `session`

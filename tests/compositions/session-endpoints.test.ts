@@ -340,6 +340,41 @@ describe("Saving a session into a project", () => {
   });
 });
 
+describe("Listing the sessions saved in a project", () => {
+  test("a member sees only their own sessions saved there, newest first", async () => {
+    const { application, api, researcher, other, start } = await setup();
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+    const { Collaborating } = application.concepts;
+    const { invitation } = ok(await Collaborating.invite({ project, inviter: researcher.user, invitee: other.user }));
+    ok(await Collaborating.acceptInvitation({ invitation, user: other.user }));
+    const first = await start();
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession: first, project }));
+    await Bun.sleep(2);
+    const second = await start();
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession: second, project }));
+    await start(); // Not saved anywhere.
+    const { browsingSession: theirs } = ok(await api["/sessions/start"]({ session: other.session }));
+    ok(await api["/sessions/save-to"]({ session: other.session, browsingSession: theirs, project }));
+
+    expect(ok(await api["/projects/sessions"]({ session: researcher.session, project }))).toEqual({
+      sessions: [
+        { browsingSession: second, status: "ACTIVE", name: "" },
+        { browsingSession: first, status: "ACTIVE", name: "" },
+      ],
+    });
+  });
+
+  test("someone who is not a member is forbidden, and an unknown project is not found", async () => {
+    const { api, researcher, other } = await setup();
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+
+    expect(await api["/projects/sessions"]({ session: other.session, project })).toEqual({ error: "FORBIDDEN" });
+    expect(await api["/projects/sessions"]({ session: other.session, project: "missing" as typeof project })).toEqual({
+      error: "PROJECT_NOT_FOUND",
+    });
+  });
+});
+
 describe("Naming a session", () => {
   test("the owner names a stopped session, and the list shows the name", async () => {
     const { api, researcher, start } = await setup();

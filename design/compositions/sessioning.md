@@ -30,6 +30,8 @@ The owner [saves a session into a project](reaction:sessioning.browsing.SaveToPr
 
 The owner [names a session](reaction:sessioning.browsing.NameSession) with `Sessioning.nameSession`, while it records or after it stops, so they can find it again later. Sessioning refuses an empty name with `EMPTY_NAME`. The owner check is the same as for recording: anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`.
 
+In a project, a member [lists the sessions they saved there](reaction:sessioning.browsing.ListProjectSessions) and gets [each of their own sessions saved in the project, with its status and name](former:the browsing sessions of (user) saved in (project)), most recently started first, from `Sessioning._sessionsIn`. Only the caller's own sessions are listed: another member's saved sessions stay private until they are proposed. Someone who is not a member gets `FORBIDDEN`, and an unknown project gets `PROJECT_NOT_FOUND`.
+
 To return to an earlier session, the signed-in user [lists their sessions](reaction:sessioning.browsing.ListSessions) and gets [each of their own sessions with its status and name](former:the browsing sessions of (user)), most recently started first, from `Sessioning._sessions`. Only the caller's own sessions are listed, so no one sees another user's browsing.
 
 To review a session, its owner [reads the session's graph](reaction:sessioning.browsing.GetSessionGraph), found with `Sessioning._getItem`. It responds with the same [research graph](former:the research graph (graph)) as a project's main graph, so the frontend draws both the same way. The request names a session, never a graph, so a caller can read only a graph that Sessioning associates with a session of their own. Anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`. A session with no associated graph gets `SESSION_GRAPH_NOT_FOUND`; this happens only if [creating the session's graph](reaction:sessioning.recording.CreateSessionGraph) failed.
@@ -44,5 +46,6 @@ sessioning.browsing.RemovePage at /sessions/remove-page
 sessioning.browsing.AddConnection at /sessions/add-connection
 sessioning.browsing.RemoveConnection at /sessions/remove-connection
 sessioning.browsing.ListSessions at /sessions/list
+sessioning.browsing.ListProjectSessions at /projects/sessions
 sessioning.browsing.GetSessionGraph at /sessions/graph
 ```
