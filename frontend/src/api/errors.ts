@@ -19,6 +19,7 @@ const ownSessionOnly = "Only the person who recorded this session can change it.
 const goneSession = "That session no longer exists.";
 
 const messages: Record<string, Record<string, string>> = {
+  "/projects/sessions": { FORBIDDEN: "Only members of this project can see sessions saved in it.", NOT_FOUND: "That project doesn't exist." },
   "/sessions/graph": { FORBIDDEN: "Only the person who recorded this session can review it.", NOT_FOUND: goneSession },
   "/sessions/remove-page": { FORBIDDEN: ownSessionOnly, NOT_FOUND: "That page is no longer in this session." },
   "/sessions/add-connection": {

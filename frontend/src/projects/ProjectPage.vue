@@ -29,6 +29,7 @@ import { describeChange } from "./describe.ts";
 import DeleteGroupDialog from "./DeleteGroupDialog.vue";
 import GroupsDialog from "./GroupsDialog.vue";
 import PeopleDialog from "./PeopleDialog.vue";
+import ProjectSessions from "./ProjectSessions.vue";
 import ProposalList, { type ReviewRow } from "./ProposalList.vue";
 import RemoveFromGroupsDialog from "./RemoveFromGroupsDialog.vue";
 import RemoveSourceDialog from "./RemoveSourceDialog.vue";
@@ -892,6 +893,7 @@ if (failures.length > 0) {
         <button v-if="people" type="button" class="button small" @click="showPeople = true">
           People<span class="tool-count">{{ people.members.length }}</span>
         </button>
+        <ProjectSessions :project="project" @changed="loadPending" />
       </div>
     </header>
 
