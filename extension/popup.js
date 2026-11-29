@@ -139,7 +139,9 @@ pageList.addEventListener("click", async (event) => {
 async function showSession() {
   const { recording, lastSession } = await chrome.storage.local.get(["recording", "lastSession"]);
   startButton.hidden = Boolean(recording);
-  stopButton.hidden = !recording;
+  // While the name form is open, it stands in for the Save button; it closes if the session ends.
+  if (!recording) saveForm.hidden = true;
+  stopButton.hidden = !recording || !saveForm.hidden;
   restartButton.hidden = !recording;
   if (recording) {
     const pages = recording.visited.length;
@@ -147,7 +149,7 @@ async function showSession() {
     listPages(recording);
   } else if (lastSession) {
     if (!sessionStatus.textContent || sessionStatus.textContent.startsWith("Recording")) {
-      sessionStatus.textContent = "Last session:";
+      sessionStatus.textContent = lastSession.name ? `Last session: ${lastSession.name}` : "Last session:";
     }
     listPages(lastSession);
   } else {
@@ -274,11 +276,37 @@ startButton.addEventListener("click", async () => {
   await showSession();
 });
 
-stopButton.addEventListener("click", async () => {
-  sessionStatus.textContent = "Stopping…";
-  const { status: code, body } = await ask({ type: "stop" });
+/*
+ * Saving a session asks for an optional name, then names and stops it. The name is how the user
+ * finds the session again later.
+ */
+const saveForm = document.getElementById("saveForm");
+const nameInput = document.getElementById("sessionName");
+
+stopButton.addEventListener("click", () => {
+  saveForm.hidden = false;
+  stopButton.hidden = true;
+  nameInput.focus();
+});
+
+document.getElementById("cancelSave").addEventListener("click", () => {
+  saveForm.hidden = true;
+  stopButton.hidden = false;
+});
+
+saveForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  sessionStatus.textContent = "Saving…";
+  const name = nameInput.value.trim();
+  const { status: code, body } = await ask({ type: "save", name });
   // 404 and 409: the server no longer has the session, or it had already stopped. Either way it is over.
-  sessionStatus.textContent = [200, 404, 409].includes(code) ? "Session stopped." : failure(code, body);
+  if ([200, 404, 409].includes(code)) {
+    sessionStatus.textContent = name ? `Saved “${name}”.` : "Session saved.";
+    nameInput.value = "";
+    saveForm.hidden = true;
+  } else {
+    sessionStatus.textContent = failure(code, body);
+  }
   await showSession();
 });
 

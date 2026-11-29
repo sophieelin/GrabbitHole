@@ -102,9 +102,25 @@ async function startSession() {
 
 /** Forgets the active session, keeping it and its pages as `lastSession` for the side panel. */
 async function forget(state) {
-  const { browsingSession, visited, from, newTab, titles, seen } = state;
-  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen } });
+  const { browsingSession, visited, from, newTab, titles, seen, name } = state;
+  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen, name } });
   await chrome.storage.local.remove("recording");
+}
+
+/**
+ * Saves the active session: names it, if a name is given, then stops it. A name the server refuses
+ * leaves the session recording, so nothing is lost; returns the server's answer.
+ */
+async function saveSession(name) {
+  const state = await recording();
+  if (!state) return { status: 200, body: {} };
+  const trimmed = name?.trim();
+  if (trimmed) {
+    const named = await call("/sessions/name", { browsingSession: state.browsingSession, name: trimmed });
+    if (named.status !== 200) return named;
+    await chrome.storage.local.set({ recording: { ...state, name: trimmed } });
+  }
+  return stopSession();
 }
 
 /** Stops the active session; returns the server's answer. The session is forgotten either way. */
@@ -258,6 +274,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     else answer(inTurn(startSession));
   }
   else if (message?.type === "stop") answer(inTurn(stopSession));
+  else if (message?.type === "save") answer(inTurn(() => saveSession(message.name)));
   else if (message?.type === "remove") answer(inTurn(() => removePage(message.url)));
   else return;
   return true; // The reply is sent asynchronously.

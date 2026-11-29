@@ -30,6 +30,9 @@
       .row { display: flex; gap: 8px; }
       .row > * { flex: 1; }
       #session { margin-top: 10px; font-weight: 500; }
+      #saveForm { margin-top: 10px; }
+      #save { border-color: var(--ink); background: var(--ink); color: #fff; }
+      #save:hover:not(:disabled) { border-color: #34344d; background: #34344d; }
       #status, #addStatus { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
       #pages { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: page; max-height: 300px; overflow-y: auto; }
       #pages li { counter-increment: page; position: relative; padding: 6px 26px 6px 26px; border-top: 1px solid var(--line); font: 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
@@ -71,9 +74,17 @@
     <div class="block">
       <button id="start">Start session</button>
       <div class="row">
-        <button id="stop" hidden>Stop session</button>
+        <button id="stop" hidden>Save session</button>
         <button id="restart" hidden>New session</button>
       </div>
+      <form id="saveForm" hidden>
+        <label for="sessionName">Name this session</label>
+        <input id="sessionName" placeholder="e.g. Roman concrete" maxlength="80" autocomplete="off" />
+        <div class="row">
+          <button id="save" type="submit">Save</button>
+          <button id="cancelSave" type="button">Cancel</button>
+        </div>
+      </form>
       <div id="session"></div>
       <ol id="pages"></ol>
     </div>
