@@ -32,6 +32,18 @@ function shortUrl(url) {
 }
 
 /**
+ * A Google search's name, "<query> - Google Search", read from the URL itself. Google changes the
+ * results page's address after it loads, so the title Chrome reports may not match the URL that was
+ * recorded. Any other page has no name of this kind.
+ */
+function searchName(url) {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const query = searchParams.get("q")?.trim();
+  if (!query || pathname !== "/search" || !/(^|\.)google\.[a-z.]+$/.test(hostname)) return null;
+  return `${query} - Google Search`;
+}
+
+/**
  * Lists a session's pages in the order they were recorded, each by its title, with the full URL
  * on hover. A page reached from somewhere other
  * than the page just above it, as after going back, says which numbered page it came from. The
@@ -45,7 +57,7 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
       // no tooltips in the side panel, so a titled page reveals its URL below the title after
       // three quarters of a second of hovering, and hides it half a second after the pointer leaves. Clicking the URL copies it; a "click to copy" hint
       // appears if the pointer stays for five seconds.
-      const title = titles[url]?.trim();
+      const title = searchName(url) ?? titles[url]?.trim();
       item.textContent = title || shortUrl(url);
       if (title) {
         item.className = "titled";
