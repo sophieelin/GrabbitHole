@@ -189,6 +189,64 @@ const RemovePage = endpoint(
 );
 
 /**
+ * The session's owner connects two of the session's pages by hand, for a link between them the
+ * browsing did not record. The connection is credited to the owner, like the recorded ones.
+ */
+const AddConnection = endpoint(
+  "/sessions/add-connection",
+  ({ session, user, browsingSession, sourceUrl, url, graph, source, destination }) =>
+    receive({ session, browsingSession, sourceUrl, url })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._sourceByUrl({ graph, url: sourceUrl }).is({ source }),
+          DiscoveryLinking._sourceByUrl({ graph, url }).is({ source: destination }),
+        )
+          .then(DiscoveryLinking.addConnection({ graph, source, destination, contributor: user }).responds({}))
+          .then(respond({}))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          no(DiscoveryLinking._sourceByUrl({ graph, url: sourceUrl })),
+        )
+          .then(respond({ error: "PAGE_NOT_FOUND" }))
+          .named("noSourcePage"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._sourceByUrl({ graph, url: sourceUrl }).is({}),
+          no(DiscoveryLinking._sourceByUrl({ graph, url })),
+        )
+          .then(respond({ error: "PAGE_NOT_FOUND" }))
+          .named("noDestinationPage"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
+/**
  * The session's owner reads the session's graph, in the same shape as a project's main graph. The
  * caller names the session, never a graph, so only the owner's own session graph can be read here.
  */
@@ -228,5 +286,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, RemovePage, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, RemovePage, AddConnection, GetSessionGraph },
 };

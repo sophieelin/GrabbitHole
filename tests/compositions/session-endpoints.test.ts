@@ -237,6 +237,38 @@ describe("Removing a page from a session", () => {
   });
 });
 
+describe("Connecting two pages of a session", () => {
+  test("the owner connects two pages the browsing did not connect", async () => {
+    const { api, researcher, start, graphOf } = await setup();
+    const browsingSession = await start();
+    for (const url of [ARTICLE, PAPER]) {
+      ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url, sourceUrl: url }));
+    }
+    await graphOf(browsingSession);
+
+    ok(await api["/sessions/add-connection"]({ session: researcher.session, browsingSession, sourceUrl: ARTICLE, url: PAPER }));
+
+    expect((await graphOf(browsingSession)).connections).toEqual([`${ARTICLE} → ${PAPER}`]);
+    expect(
+      await api["/sessions/add-connection"]({ session: researcher.session, browsingSession, sourceUrl: ARTICLE, url: PAPER }),
+    ).toEqual({ error: "CONNECTION_EXISTS" });
+  });
+
+  test("a page not in the graph is not found, and only the owner can connect pages", async () => {
+    const { api, researcher, other, start, graphOf } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await graphOf(browsingSession);
+    const connect = (session: typeof researcher.session, sourceUrl: string, url: string) =>
+      api["/sessions/add-connection"]({ session, browsingSession, sourceUrl, url });
+
+    expect(await connect(researcher.session, ARTICLE, MUSEUM)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await connect(researcher.session, MUSEUM, ARTICLE)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await connect(other.session, ARTICLE, ARTICLE)).toEqual({ error: "FORBIDDEN" });
+    expect((await graphOf(browsingSession)).connections).toEqual([]);
+  });
+});
+
 describe("Reading a session's graph", () => {
   test("the owner sees the session's sources and connections, with contributors", async () => {
     const { application, api, researcher, start } = await setup();
