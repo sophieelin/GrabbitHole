@@ -140,6 +140,55 @@ const StopSession = endpoint(
 );
 
 /**
+ * The session's owner removes a page from the session's graph before proposing it, so it never
+ * reaches a project. Removing a source also removes its connections and notes. The session may be
+ * recording or stopped.
+ */
+const RemovePage = endpoint(
+  "/sessions/remove-page",
+  ({ session, user, browsingSession, url, graph, source }) =>
+    receive({ session, browsingSession, url })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._sourceByUrl({ graph, url }).is({ source }),
+        )
+          .then(DiscoveryLinking.removeSource({ graph, source }).responds({}))
+          .then(respond({}))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          no(DiscoveryLinking._sourceByUrl({ graph, url })),
+        )
+          .then(respond({ error: "PAGE_NOT_FOUND" }))
+          .named("notInGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
+/**
  * The session's owner reads the session's graph, in the same shape as a project's main graph. The
  * caller names the session, never a graph, so only the owner's own session graph can be read here.
  */
@@ -179,5 +228,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, RemovePage, GetSessionGraph },
 };
