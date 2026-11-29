@@ -1,20 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import type { Invitation, Project } from "../graph/types.ts";
-import { projectLink, route } from "../router.ts";
+import { projectLink } from "../router.ts";
 import Icon from "../reusable/ui/Icon.vue";
-import SessionList from "./SessionList.vue";
-import SessionReview from "./SessionReview.vue";
-
-/** The saved session open for review, from `#/sessions/<id>`; closing it goes back to the list. */
-const reviewing = computed(() => (route.value.page === "projects" ? (route.value.session ?? null) : null));
-const sessionList = ref<InstanceType<typeof SessionList> | null>(null);
-function closeReview() {
-  window.location.hash = "#/";
-  void Promise.all([load(), sessionList.value?.load()]);
-}
 
 /** The signed-in user's research projects, and a form to start a new one. */
 const projects = ref<Project[] | null>(null);
@@ -106,9 +96,6 @@ async function create() {
         </li>
       </ul>
     </section>
-
-    <SessionList ref="sessionList" />
-    <SessionReview v-if="reviewing" :key="reviewing" :session="reviewing" @close="closeReview" />
   </section>
 </template>
 
