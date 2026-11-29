@@ -67,6 +67,7 @@ chrome.storage.onChanged.addListener((changes) => {
  * - `tabs`: for each tab, the last page visited in it.
  * - `opened`: each tab opened during the session, with the page it was opened from (a link opened
  *   in a new tab), or null (a blank new tab, where the user typed an address or a search).
+ * - `titles`: each page's title, as Chrome reports it, so the side panel can show it instead of the URL.
  *
  * Each tab is a path of its own, and only following a link makes a connection. A link followed in
  * a tab connects from the last page visited in that tab; the first page of a tab opened by a link
@@ -82,8 +83,8 @@ chrome.storage.onChanged.addListener((changes) => {
 async function recording() {
   const { recording } = await chrome.storage.local.get("recording");
   if (!recording) return null;
-  // Sessions started before tabs were tracked have no `newTab`, `tabs` or `opened`.
-  return { from: {}, newTab: {}, tabs: {}, opened: {}, ...recording };
+  // Sessions started before tabs or titles were tracked have no `newTab`, `tabs`, `opened` or `titles`.
+  return { from: {}, newTab: {}, tabs: {}, opened: {}, titles: {}, ...recording };
 }
 
 /** Starts a session; returns the server's answer. */
@@ -91,7 +92,7 @@ async function startSession() {
   const answer = await call("/sessions/start");
   if (answer.status === 200) {
     await chrome.storage.local.set({
-      recording: { browsingSession: answer.body.browsingSession, visited: [], from: {}, newTab: {}, tabs: {}, opened: {} },
+      recording: { browsingSession: answer.body.browsingSession, visited: [], from: {}, newTab: {}, tabs: {}, opened: {}, titles: {} },
     });
   }
   return answer;
@@ -99,8 +100,8 @@ async function startSession() {
 
 /** Forgets the active session, keeping it and its pages as `lastSession` for the side panel. */
 async function forget(state) {
-  const { browsingSession, visited, from, newTab } = state;
-  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab } });
+  const { browsingSession, visited, from, newTab, titles } = state;
+  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles } });
   await chrome.storage.local.remove("recording");
 }
 
@@ -129,6 +130,17 @@ async function tabClosed(tabId) {
   const { [tabId]: _tab, ...tabs } = state.tabs;
   const { [tabId]: _opened, ...opened } = state.opened;
   await chrome.storage.local.set({ recording: { ...state, tabs, opened } });
+}
+
+/**
+ * Notes a page's title. Chrome reports it after the page commits, and can report it again if the page
+ * changes it, so the latest one is kept. It is keyed by URL, so it is there whether or not the visit
+ * has been recorded yet.
+ */
+async function pageTitled(url, title) {
+  const state = await recording();
+  if (!state || state.titles[url] === title) return;
+  await chrome.storage.local.set({ recording: { ...state, titles: { ...state.titles, [url]: title } } });
 }
 
 /**
@@ -222,6 +234,11 @@ if (chrome.webNavigation) {
 // Any tab opened during the session starts blank, unless a link opened it (see above).
 chrome.tabs.onCreated.addListener(({ id }) => {
   inTurn(() => tabOpened(id)).catch((error) => console.error("Noting a new tab failed:", error));
+});
+// A page's title, once it loads. Chrome gives a tab's title only with the "tabs" permission.
+chrome.tabs.onUpdated.addListener((_tabId, { title }, { url }) => {
+  if (!title || !url || !/^https?:/.test(url)) return;
+  inTurn(() => pageTitled(url, title)).catch((error) => console.error("Noting a page title failed:", error));
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   inTurn(() => tabClosed(tabId)).catch((error) => console.error("Forgetting a tab failed:", error));

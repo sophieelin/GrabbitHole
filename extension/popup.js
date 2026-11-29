@@ -32,15 +32,19 @@ function shortUrl(url) {
 }
 
 /**
- * Lists a session's pages in the order they were recorded. A page reached from somewhere other
+ * Lists a session's pages in the order they were recorded, each by its title, with the full URL
+ * on hover. A page reached from somewhere other
  * than the page just above it, as after going back, says which numbered page it came from. The
  * first page of a new tab says so, and which page opened it, if a link did.
  */
-function listPages({ visited, from = {}, newTab = {} }) {
+function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
-      item.textContent = shortUrl(url);
+      // The page's title, or its URL until the title arrives (or for a page with none).
+      const title = titles[url]?.trim();
+      item.textContent = title || shortUrl(url);
+      if (title) item.className = "titled";
       item.title = url;
       const source = from[url];
       const sourceNumber = source && `#${visited.indexOf(source) + 1}`;
