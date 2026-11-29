@@ -5,6 +5,7 @@ import { api } from "../api/client.ts";
 import type { Invitation, Project } from "../graph/types.ts";
 import { projectLink } from "../router.ts";
 import Icon from "../reusable/ui/Icon.vue";
+import SessionList from "./SessionList.vue";
 
 /** The signed-in user's research projects, and a form to start a new one. */
 const projects = ref<Project[] | null>(null);
@@ -96,6 +97,8 @@ async function create() {
         </li>
       </ul>
     </section>
+
+    <SessionList />
   </section>
 </template>
 
