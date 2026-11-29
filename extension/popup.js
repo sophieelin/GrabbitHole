@@ -42,18 +42,24 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
     ...visited.map((url, index) => {
       const item = document.createElement("li");
       // The page's title, or its URL until the title arrives (or for a page with none). Chrome shows
-      // no tooltips in the side panel, so a titled page reveals its URL below the title after a
-      // second of hovering. Clicking the URL copies it.
+      // no tooltips in the side panel, so a titled page reveals its URL below the title after
+      // three quarters of a second of hovering, and hides it half a second after the pointer leaves. Clicking the URL copies it; a "click to copy" hint
+      // appears if the pointer stays for five seconds.
       const title = titles[url]?.trim();
       item.textContent = title || shortUrl(url);
       if (title) {
         item.className = "titled";
+        const reveal = document.createElement("span");
+        reveal.className = "url";
         const link = document.createElement("span");
-        link.className = "url";
+        link.className = "link";
         link.textContent = shortUrl(url);
         link.dataset.url = url;
-        link.title = "Copy URL";
-        item.append(link);
+        const hint = document.createElement("span");
+        hint.className = "hint";
+        hint.textContent = "click to copy";
+        reveal.append(link, hint);
+        item.append(reveal);
       }
       const source = from[url];
       const sourceNumber = source && `#${visited.indexOf(source) + 1}`;
@@ -73,7 +79,7 @@ function listPages({ visited, from = {}, newTab = {}, titles = {} }) {
 
 /** Copies a page's full URL when its revealed URL is clicked, and says so for a moment. */
 pageList.addEventListener("click", async (event) => {
-  const link = event.target.closest(".url");
+  const link = event.target.closest(".link");
   if (!link) return;
   const shown = link.textContent;
   try {
