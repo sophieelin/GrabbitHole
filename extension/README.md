@@ -33,7 +33,7 @@ When a new page is recorded, `background.js` asks `/projects/with-page` whether 
 
 Hovering anywhere on a page's row shows a × that removes the page, from the list and from the session's graph (`/sessions/remove-page`), so it is not proposed to a project. It works while recording and after saving. Removing a page also removes its connections. If the page is recorded again later, it is added back as a new page.
 
-The panel does not propose sessions. After **Save session**, it shows **Open on the website**, which opens the saved session on the GrabbitHole website (`#/sessions/<id>`), where it can be seen as a graph, edited, and proposed to a project. The website is the server's address once deployed; while developing, a server of `http://localhost:3000` opens the website on `http://localhost:5173`.
+The panel does not propose sessions. After **Save session**, it shows **Open on the website**, which opens the saved session inside its project on the GrabbitHole website (`#/projects/<project>/sessions/<id>`), where it can be seen as a graph, edited, and proposed to that project. The website is the server's address once deployed; while developing, a server of `http://localhost:3000` opens the website on `http://localhost:5173`.
 
 Starting, stopping, recording and tab events run one at a time, so each page load sees the last page the one before it set. If the server refuses a visit because the session is stopped (409), unknown (404, for example after the in-memory server restarts) or someone else's (403), the extension forgets the session and the popup shows **Start session** again.
 

@@ -195,7 +195,10 @@ async function website() {
 async function showReview(lastSession) {
   reviewSection.hidden = !lastSession?.browsingSession;
   if (reviewSection.hidden) return;
-  reviewLink.href = `${await website()}/#/sessions/${encodeURIComponent(lastSession.browsingSession)}`;
+  // A session saved into a project opens inside that project, where it is proposed.
+  const session = `sessions/${encodeURIComponent(lastSession.browsingSession)}`;
+  const place = lastSession.project ? `projects/${encodeURIComponent(lastSession.project)}/${session}` : session;
+  reviewLink.href = `${await website()}/#/${place}`;
 }
 
 startButton.addEventListener("click", async () => {
