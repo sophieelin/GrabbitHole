@@ -68,6 +68,8 @@ chrome.storage.onChanged.addListener((changes) => {
  * - `opened`: each tab opened during the session, with the page it was opened from (a link opened
  *   in a new tab), or null (a blank new tab, where the user typed an address or a search).
  * - `titles`: each page's title, as Chrome reports it, so the side panel can show it instead of the URL.
+ * - `seen`: for each page already in one of the user's projects' graphs and credited to someone
+ *   else, those projects and people, so the side panel can note it. `me` is the signed-in user.
  *
  * Each tab is a path of its own, and only following a link makes a connection. A link followed in
  * a tab connects from the last page visited in that tab; the first page of a tab opened by a link
@@ -84,7 +86,7 @@ async function recording() {
   const { recording } = await chrome.storage.local.get("recording");
   if (!recording) return null;
   // Sessions started before tabs or titles were tracked have no `newTab`, `tabs`, `opened` or `titles`.
-  return { from: {}, newTab: {}, tabs: {}, opened: {}, titles: {}, ...recording };
+  return { from: {}, newTab: {}, tabs: {}, opened: {}, titles: {}, seen: {}, ...recording };
 }
 
 /** Starts a session; returns the server's answer. */
@@ -100,8 +102,8 @@ async function startSession() {
 
 /** Forgets the active session, keeping it and its pages as `lastSession` for the side panel. */
 async function forget(state) {
-  const { browsingSession, visited, from, newTab, titles } = state;
-  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles } });
+  const { browsingSession, visited, from, newTab, titles, seen } = state;
+  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen } });
   await chrome.storage.local.remove("recording");
 }
 
@@ -144,6 +146,28 @@ async function pageTitled(url, title) {
 }
 
 /**
+ * The projects, among the user's own, whose graph already has `url` from someone other than `me`,
+ * as [{ name, by: [username] }]. Empty when there are none or the server cannot say.
+ */
+async function seenElsewhere(url, me) {
+  const answer = await call("/projects/with-page", { url });
+  if (answer.status !== 200) return [];
+  return answer.body.projects
+    .map(({ name, contributors }) => ({
+      name,
+      by: contributors.filter(({ user }) => user !== me).map(({ username }) => username),
+    }))
+    .filter(({ by }) => by.length > 0);
+}
+
+/** The signed-in user, asked of the server once per session. */
+async function whoAmI(state) {
+  if (state.me) return state.me;
+  const answer = await call("/auth/me");
+  return answer.status === 200 ? answer.body.user : undefined;
+}
+
+/**
  * Whether a navigation followed a link, from what Chrome reports about it. Typing an address,
  * searching from the address bar, a bookmark, a reload, or the back and forward buttons are not.
  */
@@ -175,9 +199,13 @@ async function recordPage(tabId, url, link) {
     sourceUrl: source ?? url,
   });
   if (answer.status === 200) {
+    const me = isNew ? await whoAmI(state) : state.me;
+    const elsewhere = isNew && me ? await seenElsewhere(url, me) : [];
     await chrome.storage.local.set({
       recording: {
         ...state,
+        me,
+        seen: elsewhere.length > 0 ? { ...state.seen, [url]: elsewhere } : state.seen,
         tabs,
         visited: isNew ? [...state.visited, url] : state.visited,
         from: isNew && source ? { ...state.from, [url]: source } : state.from,
@@ -205,7 +233,8 @@ async function removePage(url) {
   const { [url]: _from, ...from } = state.from ?? {};
   const { [url]: _newTab, ...newTab } = state.newTab ?? {};
   const { [url]: _title, ...titles } = state.titles ?? {};
-  const kept = { ...state, visited: state.visited.filter((page) => page !== url), from, newTab, titles };
+  const { [url]: _seen, ...seen } = state.seen ?? {};
+  const kept = { ...state, visited: state.visited.filter((page) => page !== url), from, newTab, titles, seen };
   await chrome.storage.local.set(active ? { recording: kept } : { lastSession: kept });
   return { status: 200, body: {} };
 }

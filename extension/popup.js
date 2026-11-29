@@ -49,7 +49,7 @@ function searchName(url) {
  * than the page just above it, as after going back, says which numbered page it came from. The
  * first page of a new tab says so, and which page opened it, if a link did.
  */
-function listPages({ visited, from = {}, newTab = {}, titles = {}, addedTo }) {
+function listPages({ visited, from = {}, newTab = {}, titles = {}, seen = {}, addedTo }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
@@ -83,6 +83,13 @@ function listPages({ visited, from = {}, newTab = {}, titles = {}, addedTo }) {
         const note = document.createElement("span");
         note.className = "from";
         note.textContent = text;
+        item.append(note);
+      }
+      // Someone else already has this page in one of the user's projects.
+      for (const { name, by } of seen[url] ?? []) {
+        const note = document.createElement("span");
+        note.className = "seen";
+        note.textContent = `already visited by ${by.join(", ")} in ${name}`;
         item.append(note);
       }
       // Once the session was added to a project, removing a page from it would change nothing there.
