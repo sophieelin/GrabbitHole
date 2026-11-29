@@ -24,6 +24,8 @@ Before proposing a session, its owner can [remove a page from its graph](reactio
 
 The owner can also [connect two of the session's pages](reaction:sessioning.browsing.AddConnection) by hand, for a link between them that the browsing did not record. Both pages are named by URL, `sourceUrl` and `url`, found with `DiscoveryLinking._sourceByUrl`, and connected with `DiscoveryLinking.addConnection`, credited to the owner. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`, and a connection the graph already has is refused by DiscoveryLinking with `CONNECTION_EXISTS`. The owner check is the same as for recording.
 
+The owner can [remove a connection](reaction:sessioning.browsing.RemoveConnection) from the session's graph with `DiscoveryLinking.removeConnection`, which leaves both of its pages in the graph. The connection is named by its id, as [the session's graph](reaction:sessioning.browsing.GetSessionGraph) gives it, and one that is not in the session's graph is refused by DiscoveryLinking with `CONNECTION_NOT_IN_GRAPH`, so no other graph's connection can be removed here. The owner check is the same as for recording.
+
 The owner [names a session](reaction:sessioning.browsing.NameSession) with `Sessioning.nameSession`, while it records or after it stops, so they can find it again later. Sessioning refuses an empty name with `EMPTY_NAME`. The owner check is the same as for recording: anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`.
 
 To return to an earlier session, the signed-in user [lists their sessions](reaction:sessioning.browsing.ListSessions) and gets [each of their own sessions with its status and name](former:the browsing sessions of (user)), most recently started first, from `Sessioning._sessions`. Only the caller's own sessions are listed, so no one sees another user's browsing.
@@ -37,6 +39,7 @@ sessioning.browsing.StopSession at /sessions/stop
 sessioning.browsing.NameSession at /sessions/name
 sessioning.browsing.RemovePage at /sessions/remove-page
 sessioning.browsing.AddConnection at /sessions/add-connection
+sessioning.browsing.RemoveConnection at /sessions/remove-connection
 sessioning.browsing.ListSessions at /sessions/list
 sessioning.browsing.GetSessionGraph at /sessions/graph
 ```

@@ -269,6 +269,42 @@ describe("Connecting two pages of a session", () => {
   });
 });
 
+describe("Removing a connection from a session", () => {
+  /** Starts a session where the researcher followed a link from the article to the museum. */
+  async function linked() {
+    const app = await setup();
+    const browsingSession = await app.start();
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: MUSEUM, sourceUrl: ARTICLE }));
+    await app.graphOf(browsingSession);
+    const { graph } = ok(await app.api["/sessions/graph"]({ session: app.researcher.session, browsingSession }));
+    return { ...app, browsingSession, connection: graph.connections[0].connection };
+  }
+
+  test("the owner removes a connection, and both pages stay", async () => {
+    const { api, researcher, browsingSession, connection, graphOf } = await linked();
+
+    ok(await api["/sessions/remove-connection"]({ session: researcher.session, browsingSession, connection }));
+
+    const { urls, connections } = await graphOf(browsingSession);
+    expect(urls.toSorted()).toEqual([ARTICLE, MUSEUM].toSorted());
+    expect(connections).toEqual([]);
+  });
+
+  test("only the owner can remove one, and only from their own session's graph", async () => {
+    const { api, researcher, other, browsingSession, connection, start, graphOf } = await linked();
+    const elsewhere = await start();
+
+    expect(await api["/sessions/remove-connection"]({ session: other.session, browsingSession, connection })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/remove-connection"]({ session: researcher.session, browsingSession: elsewhere, connection }),
+    ).toEqual({ error: "CONNECTION_NOT_IN_GRAPH" });
+    expect((await graphOf(browsingSession)).connections).toEqual([`${ARTICLE} → ${MUSEUM}`]);
+  });
+});
+
 describe("Naming a session", () => {
   test("the owner names a stopped session, and the list shows the name", async () => {
     const { api, researcher, start } = await setup();

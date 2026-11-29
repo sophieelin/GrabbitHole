@@ -292,6 +292,45 @@ const AddConnection = endpoint(
 );
 
 /**
+ * The session's owner removes a connection from the session's graph, leaving both pages in it. The
+ * connection is named by its id, as the session's graph gives it.
+ */
+const RemoveConnection = endpoint(
+  "/sessions/remove-connection",
+  ({ session, user, browsingSession, connection, graph }) =>
+    receive({ session, browsingSession, connection })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+        )
+          .then(DiscoveryLinking.removeConnection({ graph, connection }).responds({}))
+          .then(respond({}))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
+/**
  * The session's owner reads the session's graph, in the same shape as a project's main graph. The
  * caller names the session, never a graph, so only the owner's own session graph can be read here.
  */
@@ -331,5 +370,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, RemovePage, AddConnection, ListSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, RemovePage, AddConnection, RemoveConnection, ListSessions, GetSessionGraph },
 };
