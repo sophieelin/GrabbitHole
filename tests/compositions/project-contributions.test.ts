@@ -1592,4 +1592,127 @@ test("a project member cannot propose editing another member's note", async () =
   // No edit proposal was created.
   const pending = await Contributing._pending({ target });
   expect(pending).toEqual([]);
+}
+
+
+
+
+
+
+);
+
+
+test("only the author can withdraw a pending proposal", async () => {
+  const { application, api, register } = await startGrabbitHole();
+  const { Collaborating, Contributing } = application.concepts;
+
+  const aw = await register("amber");
+  const bobby = await register("bobby");
+  const stranger = await register("stranger");
+
+  const { project } = ok(
+    await api["/projects/create"]({
+      session: aw.session,
+      name: "Withdrawal Test",
+    }),
+  );
+
+  await application.whenIdle();
+
+  const { invitation } = ok(
+    await api["/projects/invite"]({
+      session: aw.session,
+      project,
+      username: "bobby",
+    }),
+  );
+
+  ok(
+    await api["/invitations/accept"]({
+      session: bobby.session,
+      invitation,
+    }),
+  );
+
+  const [association] = await Collaborating._getItem({ project });
+  expect(association).toBeDefined();
+  const target = association!.item;
+
+  const { proposal } = ok(
+    await Contributing.propose({
+      user: bobby.user,
+      target,
+      change: JSON.stringify({
+        operation: "REMOVE_SOURCE",
+        source: "example-source",
+      }),
+    }),
+  );
+
+  // Another member cannot withdraw Bobby's proposal.
+  expect(
+    await api["/projects/contributions/withdraw"]({
+      session: aw.session,
+      proposal,
+    }),
+  ).toEqual({ error: "FORBIDDEN" });
+
+  // A nonmember cannot withdraw it either.
+  expect(
+    await api["/projects/contributions/withdraw"]({
+      session: stranger.session,
+      proposal,
+    }),
+  ).toEqual({ error: "FORBIDDEN" });
+
+  // Bobby can withdraw his own proposal.
+  expect(
+    await api["/projects/contributions/withdraw"]({
+      session: bobby.session,
+      proposal,
+    }),
+  ).toEqual({});
+
+  // The proposal is retained with WITHDRAWN status.
+  expect(await Contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({
+      proposer: bobby.user,
+      status: "WITHDRAWN",
+    }),
+  ]);
+
+  // It no longer appears among pending proposals.
+  const pending = ok(
+    await api["/projects/contributions/pending"]({
+      session: aw.session,
+      project,
+    }),
+  );
+
+  expect(pending.proposals.some((row) => row.proposal === proposal)).toBe(false);
+
+  // Bobby cannot withdraw it twice.
+  expect(
+    await api["/projects/contributions/withdraw"]({
+      session: bobby.session,
+      proposal,
+    }),
+  ).toEqual({ error: "PROPOSAL_NOT_PENDING" });
+
+  // A reviewer cannot accept or reject it afterward.
+  expect(
+    await api["/projects/contributions/accept"]({
+      session: aw.session,
+      proposal,
+    }),
+  ).toEqual({ error: "PROPOSAL_NOT_PENDING" });
+
+  expect(
+    await api["/projects/contributions/reject"]({
+      session: aw.session,
+      proposal,
+      reason: "Too late",
+    }),
+  ).toEqual({ error: "PROPOSAL_NOT_PENDING" });
 });
+

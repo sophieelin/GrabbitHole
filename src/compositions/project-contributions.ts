@@ -1166,6 +1166,114 @@ const Reject = endpoint(
 );
 
 
+/**
+ * A proposer withdraws their own pending proposal.
+ * Withdrawn proposals cannot subsequently be accepted or rejected.
+ */
+const Withdraw = endpoint(
+  "/projects/contributions/withdraw",
+  ({ session, proposal, user, target, project }) =>
+    receive({ session, proposal })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        // Only the original proposer can withdraw a pending proposal.
+        where(
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+            status: "PENDING",
+          }),
+          Collaborating._getProjectByItem({ item: target }).is({
+            project,
+          }),
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+        )
+          .then(
+            Contributing.withdraw({
+              proposal,
+              user,
+            }).responds({}),
+          )
+          .then(respond({}))
+          .named("proposer"),
+
+        // Someone else's pending proposal.
+        where(
+          Contributing._proposal({ proposal }).is({
+            target,
+            status: "PENDING",
+          }),
+          Collaborating._getProjectByItem({ item: target }).is({
+            project,
+          }),
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          no(
+            Contributing._proposal({ proposal }).is({
+              proposer: user,
+            }),
+          ),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notProposer"),
+
+        // A proposal that has already been decided or withdrawn.
+        
+        // A proposal that has already been decided or withdrawn.
+        where(
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+          }),
+          no(
+            Contributing._proposal({ proposal }).is({
+              status: "PENDING",
+            }),
+          ),
+          Collaborating._getProjectByItem({ item: target }).is({
+            project,
+          }),
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+        )
+          .then(respond({ error: "PROPOSAL_NOT_PENDING" }))
+          .named("notPending"),
+
+        
+
+        // Unknown proposal.
+        where(no(Contributing._proposal({ proposal })))
+          .then(respond({ error: "PROPOSAL_NOT_FOUND" }))
+          .named("unknownProposal"),
+
+        
+        // A nonmember cannot withdraw a project's proposal.
+        where(
+          Contributing._proposal({ proposal }).is({
+            target,
+          }),
+          Collaborating._getProjectByItem({ item: target }).is({
+            project,
+          }),
+          Collaborating._canView({ project, user }).is({
+            allowed: false,
+          }),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+
+      ),
+
+        
+  { validators: { input: textInput } },
+);
+
+
 
 export const composition = {
   SubmitGraph,
@@ -1179,4 +1287,5 @@ export const composition = {
     SubmitNoteRemoval,
   Accept,
   Reject,
+  Withdraw, 
 };

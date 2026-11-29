@@ -103,4 +103,134 @@ describe("Managing a project's members", () => {
     ok(await api["/projects/contributions/accept"]({ session, proposal }));
     expect(await api["/projects/contributions/pending"]({ session, project })).toEqual({ proposals: [] });
   });
+
+
+test("contribution history respects author and reviewer permissions", async () => {
+  const { application, api, register } = await startGrabbitHole();
+
+  const owner = await register("owner");
+  const bobby = await register("bobby");
+  const stranger = await register("stranger");
+
+  // Create a project owned by a reviewer.
+  const { project } = ok(
+    await api["/projects/create"]({
+      session: owner.session,
+      name: "Research History",
+    }),
+  );
+
+  await application.whenIdle();
+
+  // Bobby joins as an ordinary member, not a reviewer.
+  const { invitation } = ok(
+    await api["/projects/invite"]({
+      session: owner.session,
+      project,
+      username: "bobby",
+    }),
+  );
+
+  ok(
+    await api["/invitations/accept"]({
+      session: bobby.session,
+      invitation,
+    }),
+  );
+
+  // Retrieve the graph associated with the project.
+  const [{ item: target }] =
+    await application.concepts.Collaborating._getItem({ project });
+
+  const { Contributing } = application.concepts;
+
+  // Create proposals from two different authors.
+  const { proposal: ownerProposal } = ok(
+    await Contributing.propose({
+      user: owner.user,
+      target,
+      change: JSON.stringify({
+        operation: "EDIT_NOTE",
+        note: "owner-note",
+        text: "Owner's proposed change",
+      }),
+    }),
+  );
+
+  const { proposal: bobbyProposal } = ok(
+    await Contributing.propose({
+      user: bobby.user,
+      target,
+      change: JSON.stringify({
+        operation: "EDIT_NOTE",
+        note: "bobby-note",
+        text: "Bobby's proposed change",
+      }),
+    }),
+  );
+
+  // Reject Bobby's proposal and store a reason.
+  ok(
+    await Contributing.reject({
+      proposal: bobbyProposal,
+      reviewer: owner.user,
+      reason: "Needs stronger supporting evidence.",
+    }),
+  );
+
+  // Reviewer sees everyone's history.
+  const reviewerHistory = ok(
+    await api["/projects/contributions/history"]({
+      session: owner.session,
+      project,
+    }),
+  );
+
+  expect(reviewerHistory.proposals).toHaveLength(2);
+
+  expect(reviewerHistory.proposals).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        proposal: ownerProposal,
+        proposer: owner.user,
+        status: "PENDING",
+      }),
+      expect.objectContaining({
+        proposal: bobbyProposal,
+        proposer: bobby.user,
+        status: "REJECTED",
+        reviewer: owner.user,
+        reason: "Needs stronger supporting evidence.",
+      }),
+    ]),
+  );
+
+  // Bobby sees only his own proposal.
+  const memberHistory = ok(
+    await api["/projects/contributions/history"]({
+      session: bobby.session,
+      project,
+    }),
+  );
+
+  expect(memberHistory.proposals).toHaveLength(1);
+
+  expect(memberHistory.proposals[0]).toEqual(
+    expect.objectContaining({
+      proposal: bobbyProposal,
+      proposer: bobby.user,
+      status: "REJECTED",
+      reason: "Needs stronger supporting evidence.",
+    }),
+  );
+
+  // A nonmember cannot access project history.
+  expect(
+    await api["/projects/contributions/history"]({
+      session: stranger.session,
+      project,
+    }),
+  ).toEqual({ error: "FORBIDDEN" });
+});
+
 });

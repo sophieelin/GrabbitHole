@@ -188,4 +188,23 @@ async _proposal({ proposal }: { proposal: Proposal }) {
       change,
     }));
   }
+
+
+  /** All proposals for an item, including completed decisions. */
+  async _proposals({ target }: { target: Item }) {
+    const found = await this.proposals
+      .find({ target })
+      .sort({ _id: 1 })
+      .toArray();
+
+    return found.map((row) => ({
+      proposal: row._id,
+      proposer: row.proposer,
+      change: row.change,
+      status: row.status,
+      reviewer: row.reviewer ?? "",
+      reason: row.reason ?? "",
+    }));
+  }
+
 }

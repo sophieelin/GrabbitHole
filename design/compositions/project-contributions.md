@@ -173,6 +173,27 @@ projectContributions.Accept at /projects/contributions/accept
 projectContributions.Reject at /projects/contributions/reject
 ```
 
+## Withdrawing contributions
+
+A signed-in researcher can [withdraw their own pending proposal](reaction:projectContributions.Withdraw) before a reviewer decides it.
+
+The endpoint identifies the researcher through `SignIn.use`, retrieves the proposal through `Contributing._proposal`, and finds its associated project through `Collaborating._getProjectByItem`.
+
+Only the original proposer can withdraw a pending proposal, and the proposer must still be a member of the associated project. The application checks project membership through `Collaborating._canView` and invokes `Contributing.withdraw` to mark the proposal as `WITHDRAWN`.
+
+A project member attempting to withdraw another member's pending proposal receives `FORBIDDEN`. A proposer attempting to withdraw an accepted, rejected, or already withdrawn proposal receives `PROPOSAL_NOT_PENDING`. An unknown proposal receives `PROPOSAL_NOT_FOUND`. A nonmember is refused with `FORBIDDEN`.
+
+Withdrawing does not modify the project's research graph. Once withdrawn, the proposal can no longer be accepted or rejected.
+
+Withdrawn proposals remain stored in the Contributing concept for consistency and auditability, but are hidden from the application's normal contribution lists.
+
+To propose the change again, the researcher must submit a new proposal.
+
+```endpoints
+projectContributions.Withdraw at /projects/contributions/withdraw
+```
+
+
 
 
 ## Constructing proposed changes

@@ -26,6 +26,73 @@ const PendingProposals = former(
       .form({ proposal, proposer, proposerName, change }),
 );
 
+
+/** All project proposals, including completed reviews. */
+const AllProposalHistory = former(
+  "all proposal history for (target)",
+  (
+    { target },
+    { proposal, proposer, proposerName, change, status, reviewer, reason },
+  ) =>
+    each(
+      Contributing._proposals({ target }).is({
+        proposal,
+        proposer,
+        change,
+        status,
+        reviewer,
+        reason,
+      }),
+    )
+      .where(
+        Registering._username({ user: proposer }).is({
+          username: proposerName,
+        }),
+      )
+      .form({
+        proposal,
+        proposer,
+        proposerName,
+        change,
+        status,
+        reviewer,
+        reason,
+      }),
+);
+
+/** Only proposals submitted by the specified user. */
+const MyProposalHistory = former(
+  "proposal history for (target) by (user)",
+  (
+    { target, user },
+    { proposal, proposerName, change, status, reviewer, reason },
+  ) =>
+    each(
+      Contributing._proposals({ target }).is({
+        proposal,
+        proposer: user,
+        change,
+        status,
+        reviewer,
+        reason,
+      }),
+    )
+      .where(
+        Registering._username({ user }).is({
+          username: proposerName,
+        }),
+      )
+      .form({
+        proposal,
+        proposer: user,
+        proposerName,
+        change,
+        status,
+        reviewer,
+        reason,
+      }),
+);
+
 /** The invitations a user has not answered, with each project's name. */
 const InvitationsOf = former("the invitations of (user)", ({ user }, { invitation, project, name }) =>
   each(Collaborating._pendingInvitations({ user }).is({ invitation, project }))
@@ -78,6 +145,71 @@ const ListPendingProposals = endpoint(
         where(
           Collaborating._project({ project }).is({}),
           Collaborating._canView({ project, user }).is({ allowed: false }),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+        where(no(Collaborating._project({ project })))
+          .then(respond({ error: "PROJECT_NOT_FOUND" }))
+          .named("unknownProject"),
+      ),
+  { validators: { input: textInput } },
+);
+
+
+/**
+ * Contribution history:
+ * - Reviewers see every proposal in the project.
+ * - Other members see only proposals they authored.
+ * - Nonmembers cannot access history.
+ */
+const ListContributionHistory = endpoint(
+  "/projects/contributions/history",
+  ({ session, project, user, target }) =>
+    receive({ session, project })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._canReview({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+        )
+          .then(
+            respond({
+              proposals: AllProposalHistory({ target }),
+            }),
+          )
+          .named("reviewer"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._canReview({ project, user }).is({
+            allowed: false,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+        )
+          .then(
+            respond({
+              proposals: MyProposalHistory({ target, user }),
+            }),
+          )
+          .named("author"),
+
+        where(
+          Collaborating._project({ project }).is({}),
+          Collaborating._canView({ project, user }).is({
+            allowed: false,
+          }),
         )
           .then(respond({ error: "FORBIDDEN" }))
           .named("notMember"),
@@ -239,6 +371,7 @@ const RemoveMember = endpoint(
 export const composition = {
   ListMembers,
   ListPendingProposals,
+  ListContributionHistory,
   Invite,
   ListMyInvitations,
   AcceptInvitation,

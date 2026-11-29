@@ -105,4 +105,8 @@ _proposal(proposal: Proposal) : optional (proposer: User, target: Item, change: 
 
 _pending(target: Item) : many (proposal: Proposal, proposer: User, change: Change)
   Returns all pending proposals targeting the given item.
+
+_proposals(target: Item) : many (proposal: Proposal, proposer: User, change: Change, status: Status, reviewer: User, reason: String)
+  Returns all proposals targeting the given item, including their status, reviewer, and rejection reason. Reviewer and reason are empty when not applicable.
+
 ```
