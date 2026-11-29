@@ -57,7 +57,7 @@ describe("Signing in with a password over HTTP", () => {
     expect(dylan.jar.has(SESSION)).toBe(true);
     expect(registered.cookies[0]).toContain("HttpOnly");
     expect(registered.cookies[0]).toContain("SameSite=Strict");
-    expect((await dylan.post("/auth/me")).body).toEqual({ username: "dylan" });
+    expect((await dylan.post("/auth/me")).body).toEqual({ user: registered.body.user, username: "dylan" });
 
     expect((await dylan.post("/auth/logout")).status).toBe(200);
     expect(dylan.jar.has(SESSION)).toBe(false);
