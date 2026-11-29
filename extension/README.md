@@ -18,7 +18,7 @@ All API calls go through `background.js`. Other parts of the extension send it `
 
 ## Recording a session
 
-**Start session** in the popup calls `/sessions/start` and keeps the new session in `chrome.storage.local`, along with the URLs recorded so far and the last page visited. Storage is used because Chrome can stop the service worker between page loads. **Save session** asks for an optional name, names the session with `/sessions/name` if one was given, then calls `/sessions/stop` and forgets the session. A name the server refuses leaves the session recording.
+**Start session** in the popup calls `/sessions/start` and keeps the new session in `chrome.storage.local`, along with the URLs recorded so far and the last page visited. Storage is used because Chrome can stop the service worker between page loads. **Save session** asks for an optional name and the project to save the session into, which can be a new one (`/projects/create`). It names the session with `/sessions/name` if a name was given, files it in the project with `/sessions/save-to`, then calls `/sessions/stop` and forgets the session. Saving only files the session in the project; it is reviewed and proposed there on the website. Anything the server refuses leaves the session recording.
 
 While a session is recording, `background.js` listens for `chrome.webNavigation.onCommitted` in each tab's top frame and records `http` and `https` pages. Following the notes on Sessioning in `f3/concept-design.md`, only following a link makes a connection, and each tab is a path of its own:
 
@@ -43,4 +43,4 @@ Starting, stopping, recording and tab events run one at a time, so each page loa
 2. Load this folder unpacked, open the extension's popup, and click **Check sign-in**.
 3. It should say "Signed in as <username>". "Not signed in" means the cookie was not sent; an answer of 403 means `Origin` was not removed.
 4. Click **Start session**, open a page, follow a link from it, go back, and follow a different link. The popup should list three pages, the third marked "from #1". Then open a link from it in a new tab, and do a search in a blank new tab: the popup should mark the first "new tab, from #3" and the second "new tab".
-5. Click **Save session**, type a name, and click **Save**. The popup should say "Saved “<name>”." and show **Start session** again.
+5. Click **Save session**, type a name, choose a project, and click **Save**. The popup should say "Saved “<name>” into <project>." and show **Start session** again.

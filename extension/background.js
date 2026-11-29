@@ -102,24 +102,35 @@ async function startSession() {
 
 /** Forgets the active session, keeping it and its pages as `lastSession` for the side panel. */
 async function forget(state) {
-  const { browsingSession, visited, from, newTab, titles, seen, name } = state;
-  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen, name } });
+  const { browsingSession, visited, from, newTab, titles, seen, name, project } = state;
+  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen, name, project } });
   await chrome.storage.local.remove("recording");
 }
 
 /**
- * Saves the active session: names it, if a name is given, then stops it. A name the server refuses
- * leaves the session recording, so nothing is lost; returns the server's answer.
+ * Saves the active session into a project: creates the project first when `newProject` names one,
+ * names the session if a name is given, files it in the project, then stops it. It is only filed
+ * there; it is reviewed and proposed on the website. Anything the server refuses leaves the session
+ * recording, so nothing is lost; returns the server's answer.
  */
-async function saveSession(name) {
+async function saveSession({ name, project, newProject }) {
   const state = await recording();
   if (!state) return { status: 200, body: {} };
+  let projectName = newProject?.trim();
+  if (projectName) {
+    const created = await call("/projects/create", { name: projectName });
+    if (created.status !== 200) return created;
+    project = created.body.project;
+  }
+  if (!project) return { status: 0, body: { error: "Choose a project to save this session into." } };
   const trimmed = name?.trim();
   if (trimmed) {
     const named = await call("/sessions/name", { browsingSession: state.browsingSession, name: trimmed });
     if (named.status !== 200) return named;
-    await chrome.storage.local.set({ recording: { ...state, name: trimmed } });
   }
+  const filed = await call("/sessions/save-to", { browsingSession: state.browsingSession, project });
+  if (filed.status !== 200) return filed;
+  await chrome.storage.local.set({ recording: { ...state, name: trimmed || undefined, project } });
   return stopSession();
 }
 
@@ -274,7 +285,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     else answer(inTurn(startSession));
   }
   else if (message?.type === "stop") answer(inTurn(stopSession));
-  else if (message?.type === "save") answer(inTurn(() => saveSession(message.name)));
+  else if (message?.type === "save") answer(inTurn(() => saveSession(message)));
   else if (message?.type === "remove") answer(inTurn(() => removePage(message.url)));
   else return;
   return true; // The reply is sent asynchronously.

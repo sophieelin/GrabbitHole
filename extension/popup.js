@@ -206,16 +206,40 @@ startButton.addEventListener("click", async () => {
 });
 
 /*
- * Saving a session asks for an optional name, then names and stops it. The name is how the user
- * finds the session again later.
+ * Saving a session asks for an optional name and the project to save it into, which can be a new
+ * one, then files it there and stops it. It is reviewed and proposed on the website.
  */
 const saveForm = document.getElementById("saveForm");
 const nameInput = document.getElementById("sessionName");
+const projectSelect = document.getElementById("saveProject");
+const newProjectInput = document.getElementById("newProjectName");
+const NEW_PROJECT = "new";
 
-stopButton.addEventListener("click", () => {
+/** Fills the project choice with the user's projects, then "A new project…". */
+async function listProjects() {
+  const { status: code, body } = await ask({ type: "call", path: "/projects/mine" });
+  const projects = code === 200 ? [...body.projects].sort((a, b) => a.name.localeCompare(b.name)) : [];
+  projectSelect.replaceChildren(
+    ...projects.map(({ project, name }) => Object.assign(document.createElement("option"), { value: project, textContent: name })),
+    Object.assign(document.createElement("option"), { value: NEW_PROJECT, textContent: "A new project…" }),
+  );
+  showNewProject();
+}
+
+/** Shows the new project's name field only when a new project is chosen. */
+function showNewProject() {
+  newProjectInput.hidden = projectSelect.value !== NEW_PROJECT;
+}
+projectSelect.addEventListener("change", () => {
+  showNewProject();
+  if (!newProjectInput.hidden) newProjectInput.focus();
+});
+
+stopButton.addEventListener("click", async () => {
   saveForm.hidden = false;
   stopButton.hidden = true;
   nameInput.focus();
+  await listProjects();
 });
 
 document.getElementById("cancelSave").addEventListener("click", () => {
@@ -227,11 +251,20 @@ saveForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   sessionStatus.textContent = "Saving…";
   const name = nameInput.value.trim();
-  const { status: code, body } = await ask({ type: "save", name });
+  const creating = projectSelect.value === NEW_PROJECT;
+  const newProject = creating ? newProjectInput.value.trim() : "";
+  if (creating && !newProject) {
+    sessionStatus.textContent = "Name the new project first.";
+    newProjectInput.focus();
+    return;
+  }
+  const projectName = creating ? newProject : projectSelect.selectedOptions[0]?.textContent;
+  const { status: code, body } = await ask({ type: "save", name, project: creating ? undefined : projectSelect.value, newProject });
   // 404 and 409: the server no longer has the session, or it had already stopped. Either way it is over.
   if ([200, 404, 409].includes(code)) {
-    sessionStatus.textContent = name ? `Saved “${name}”.` : "Session saved.";
+    sessionStatus.textContent = `Saved ${name ? `“${name}” ` : ""}into ${projectName}.`;
     nameInput.value = "";
+    newProjectInput.value = "";
     saveForm.hidden = true;
   } else {
     sessionStatus.textContent = failure(code, body);
