@@ -66,3 +66,47 @@ describe("Creating a project for a session", () => {
     });
   });
 });
+
+describe("Finding a page in the user's projects", () => {
+  const PAGE = "https://news.example/roman-concrete";
+
+  test("a page in a project's graph is found, with the people credited with it", async () => {
+    const { application, api, register } = await startGrabbitHole();
+    const { Collaborating, DiscoveryLinking } = application.concepts;
+    const maya = await register("maya");
+    const sam = await register("sam");
+    const roman = ok(await api["/projects/create"]({ session: maya.session, name: "Roman Concrete" })).project as Project;
+    const { invitation } = ok(await Collaborating.invite({ project: roman, inviter: maya.user, invitee: sam.user }));
+    ok(await Collaborating.acceptInvitation({ invitation, user: sam.user }));
+    ok(await api["/projects/create"]({ session: sam.session, name: "Unrelated" }));
+    const [{ item: graph }] = await Collaborating._getItem({ project: roman });
+    ok(await DiscoveryLinking.addSource({ graph, url: PAGE, contributor: maya.user }));
+
+    expect(ok(await api["/projects/with-page"]({ session: sam.session, url: PAGE }))).toEqual({
+      projects: [{ project: roman, name: "Roman Concrete", contributors: [{ user: maya.user, username: "maya" }] }],
+    });
+    expect(ok(await api["/projects/with-page"]({ session: sam.session, url: "https://other.example/" }))).toEqual({
+      projects: [],
+    });
+  });
+
+  test("a project the caller is not a member of is never searched", async () => {
+    const { application, api, register } = await startGrabbitHole();
+    const { Collaborating, DiscoveryLinking } = application.concepts;
+    const maya = await register("maya");
+    const outsider = await register("outsider");
+    const roman = ok(await api["/projects/create"]({ session: maya.session, name: "Roman Concrete" })).project as Project;
+    const [{ item: graph }] = await Collaborating._getItem({ project: roman });
+    ok(await DiscoveryLinking.addSource({ graph, url: PAGE, contributor: maya.user }));
+
+    expect(ok(await api["/projects/with-page"]({ session: outsider.session, url: PAGE }))).toEqual({ projects: [] });
+  });
+
+  test("a caller who is not signed in cannot ask", async () => {
+    const { api, register } = await startGrabbitHole();
+    const maya = await register("maya");
+    ok(await api.auth.logout({ session: maya.session }));
+
+    expect(await api["/projects/with-page"]({ session: maya.session, url: PAGE })).toEqual({ error: "NOT_SIGNED_IN" });
+  });
+});

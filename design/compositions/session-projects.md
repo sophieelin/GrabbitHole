@@ -6,7 +6,10 @@ A researcher who stops a browsing session can propose its graph to a new project
 
 The signed-in user [lists their projects](reaction:sessionProjects.ListMyProjects) and gets [the projects they are a member of](former:the projects of (user)), from `Collaborating._projectsOf`, ordered by name. A user in no project gets an empty list.
 
+While browsing, the extension [asks whether a page is already in a project](reaction:sessionProjects.FindPageInProjects), so it can note that someone else already visited it. The answer is [each of the caller's projects whose graph has a source at that exact URL](former:the projects of (user) whose graph has (url)), found with `Collaborating._projectsOf`, `Collaborating._getItem` and `DiscoveryLinking._sourceByUrl`, with the people credited with that source from `DiscoveryLinking._sourceContributors`. Only the caller's own projects are searched, so a page in a project they are not a member of is never revealed. The caller is included among the people when they are one of them; the extension leaves them out of the note.
+
 ```endpoints
 sessionProjects.CreateProject at /projects/create
 sessionProjects.ListMyProjects at /projects/mine
+sessionProjects.FindPageInProjects at /projects/with-page
 ```

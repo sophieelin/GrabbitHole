@@ -32,17 +32,49 @@ function shortUrl(url) {
 }
 
 /**
- * Lists a session's pages in the order they were recorded. A page reached from somewhere other
+ * A Google search's name, "<query> - Google Search", read from the URL itself. Google changes the
+ * results page's address after it loads, so the title Chrome reports may not match the URL that was
+ * recorded. Any other page has no name of this kind.
+ */
+function searchName(url) {
+  const { hostname, pathname, searchParams } = new URL(url);
+  const query = searchParams.get("q")?.trim();
+  if (!query || pathname !== "/search" || !/(^|\.)google\.[a-z.]+$/.test(hostname)) return null;
+  return `${query} - Google Search`;
+}
+
+/**
+ * Lists a session's pages in the order they were recorded, each by its title, with the full URL
+ * on hover. A page reached from somewhere other
  * than the page just above it, as after going back, says which numbered page it came from. The
  * first page of a new tab says so, and which page opened it, if a link did.
  */
-function listPages({ visited, from = {}, newTab = {} }) {
+function listPages({ visited, from = {}, newTab = {}, titles = {}, seen = {}, addedTo }) {
   pageList.replaceChildren(
     ...visited.map((url, index) => {
       const item = document.createElement("li");
-      item.textContent = shortUrl(url);
-      item.title = url;
-      const source = from[url];
+      // The page's title, or its URL until the title arrives (or for a page with none). Chrome shows
+      // no tooltips in the side panel, so a titled page reveals its URL below the title after
+      // three quarters of a second of hovering, and hides it half a second after the pointer leaves. Clicking the URL copies it; a "click to copy" hint
+      // appears if the pointer stays for five seconds.
+      const title = searchName(url) ?? titles[url]?.trim();
+      item.textContent = title || shortUrl(url);
+      if (title) {
+        item.className = "titled";
+        const reveal = document.createElement("span");
+        reveal.className = "url";
+        const link = document.createElement("span");
+        link.className = "link";
+        link.textContent = shortUrl(url);
+        link.dataset.url = url;
+        const hint = document.createElement("span");
+        hint.className = "hint";
+        hint.textContent = "click to copy";
+        reveal.append(link, hint);
+        item.append(reveal);
+      }
+      // A page removed from the list no longer has a number, so nothing says it led here.
+      const source = visited.includes(from[url]) ? from[url] : undefined;
       const sourceNumber = source && `#${visited.indexOf(source) + 1}`;
       let text = null;
       if (newTab[url]) text = source ? `new tab, from ${sourceNumber}` : "new tab";
@@ -53,10 +85,55 @@ function listPages({ visited, from = {}, newTab = {} }) {
         note.textContent = text;
         item.append(note);
       }
+      // Someone else already has this page in one of the user's projects.
+      for (const { name, by } of seen[url] ?? []) {
+        const note = document.createElement("span");
+        note.className = "seen";
+        note.textContent = `already visited by ${by.join(", ")} in ${name}`;
+        item.append(note);
+      }
+      // Once the session was added to a project, removing a page from it would change nothing there.
+      if (!addedTo) {
+        const remove = document.createElement("button");
+        remove.className = "remove";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.title = "Remove this page";
+        remove.setAttribute("aria-label", "Remove this page from the session");
+        remove.dataset.url = url;
+        item.append(remove);
+      }
       return item;
     }),
   );
 }
+
+/** Removes a page from the session, here and in the session's graph, when its × is clicked. */
+pageList.addEventListener("click", async (event) => {
+  const remove = event.target.closest(".remove");
+  if (!remove) return;
+  remove.disabled = true;
+  const { status: code, body } = await ask({ type: "remove", url: remove.dataset.url });
+  if (code !== 200) {
+    remove.disabled = false;
+    sessionStatus.textContent = failure(code, body);
+  }
+  // On success, background.js updates storage, which redraws the list.
+});
+
+/** Copies a page's full URL when its revealed URL is clicked, and says so for a moment. */
+pageList.addEventListener("click", async (event) => {
+  const link = event.target.closest(".link");
+  if (!link) return;
+  const shown = link.textContent;
+  try {
+    await navigator.clipboard.writeText(link.dataset.url);
+    link.textContent = "Copied";
+  } catch {
+    link.textContent = "Couldn't copy";
+  }
+  setTimeout(() => (link.textContent = shown), 1200);
+});
 
 /** Shows Start or Stop, depending on whether a session is recording, and the session's pages. */
 async function showSession() {

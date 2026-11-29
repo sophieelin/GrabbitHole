@@ -67,6 +67,9 @@ chrome.storage.onChanged.addListener((changes) => {
  * - `tabs`: for each tab, the last page visited in it.
  * - `opened`: each tab opened during the session, with the page it was opened from (a link opened
  *   in a new tab), or null (a blank new tab, where the user typed an address or a search).
+ * - `titles`: each page's title, as Chrome reports it, so the side panel can show it instead of the URL.
+ * - `seen`: for each page already in one of the user's projects' graphs and credited to someone
+ *   else, those projects and people, so the side panel can note it. `me` is the signed-in user.
  *
  * Each tab is a path of its own, and only following a link makes a connection. A link followed in
  * a tab connects from the last page visited in that tab; the first page of a tab opened by a link
@@ -82,8 +85,8 @@ chrome.storage.onChanged.addListener((changes) => {
 async function recording() {
   const { recording } = await chrome.storage.local.get("recording");
   if (!recording) return null;
-  // Sessions started before tabs were tracked have no `newTab`, `tabs` or `opened`.
-  return { from: {}, newTab: {}, tabs: {}, opened: {}, ...recording };
+  // Sessions started before tabs or titles were tracked have no `newTab`, `tabs`, `opened` or `titles`.
+  return { from: {}, newTab: {}, tabs: {}, opened: {}, titles: {}, seen: {}, ...recording };
 }
 
 /** Starts a session; returns the server's answer. */
@@ -91,7 +94,7 @@ async function startSession() {
   const answer = await call("/sessions/start");
   if (answer.status === 200) {
     await chrome.storage.local.set({
-      recording: { browsingSession: answer.body.browsingSession, visited: [], from: {}, newTab: {}, tabs: {}, opened: {} },
+      recording: { browsingSession: answer.body.browsingSession, visited: [], from: {}, newTab: {}, tabs: {}, opened: {}, titles: {} },
     });
   }
   return answer;
@@ -99,8 +102,8 @@ async function startSession() {
 
 /** Forgets the active session, keeping it and its pages as `lastSession` for the side panel. */
 async function forget(state) {
-  const { browsingSession, visited, from, newTab } = state;
-  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab } });
+  const { browsingSession, visited, from, newTab, titles, seen } = state;
+  await chrome.storage.local.set({ lastSession: { browsingSession, visited, from, newTab, titles, seen } });
   await chrome.storage.local.remove("recording");
 }
 
@@ -129,6 +132,39 @@ async function tabClosed(tabId) {
   const { [tabId]: _tab, ...tabs } = state.tabs;
   const { [tabId]: _opened, ...opened } = state.opened;
   await chrome.storage.local.set({ recording: { ...state, tabs, opened } });
+}
+
+/**
+ * Notes a page's title. Chrome reports it after the page commits, and can report it again if the page
+ * changes it, so the latest one is kept. It is keyed by URL, so it is there whether or not the visit
+ * has been recorded yet.
+ */
+async function pageTitled(url, title) {
+  const state = await recording();
+  if (!state || state.titles[url] === title) return;
+  await chrome.storage.local.set({ recording: { ...state, titles: { ...state.titles, [url]: title } } });
+}
+
+/**
+ * The projects, among the user's own, whose graph already has `url` from someone other than `me`,
+ * as [{ name, by: [username] }]. Empty when there are none or the server cannot say.
+ */
+async function seenElsewhere(url, me) {
+  const answer = await call("/projects/with-page", { url });
+  if (answer.status !== 200) return [];
+  return answer.body.projects
+    .map(({ name, contributors }) => ({
+      name,
+      by: contributors.filter(({ user }) => user !== me).map(({ username }) => username),
+    }))
+    .filter(({ by }) => by.length > 0);
+}
+
+/** The signed-in user, asked of the server once per session. */
+async function whoAmI(state) {
+  if (state.me) return state.me;
+  const answer = await call("/auth/me");
+  return answer.status === 200 ? answer.body.user : undefined;
 }
 
 /**
@@ -163,9 +199,13 @@ async function recordPage(tabId, url, link) {
     sourceUrl: source ?? url,
   });
   if (answer.status === 200) {
+    const me = isNew ? await whoAmI(state) : state.me;
+    const elsewhere = isNew && me ? await seenElsewhere(url, me) : [];
     await chrome.storage.local.set({
       recording: {
         ...state,
+        me,
+        seen: elsewhere.length > 0 ? { ...state.seen, [url]: elsewhere } : state.seen,
         tabs,
         visited: isNew ? [...state.visited, url] : state.visited,
         from: isNew && source ? { ...state.from, [url]: source } : state.from,
@@ -177,6 +217,26 @@ async function recordPage(tabId, url, link) {
     // or stopped (409). Over HTTP these arrive as FORBIDDEN, NOT_FOUND and CONFLICT.
     await forget(state);
   }
+}
+
+/**
+ * Removes a page from the active session, or else the last one: from the session's graph on the
+ * server, then from the list here. A page the graph no longer has (404) is removed from the list too.
+ */
+async function removePage(url) {
+  const active = await recording();
+  const { lastSession } = await chrome.storage.local.get("lastSession");
+  const state = active ?? lastSession;
+  if (!state) return { status: 404, body: { error: "NOT_FOUND" } };
+  const answer = await call("/sessions/remove-page", { browsingSession: state.browsingSession, url });
+  if (answer.status !== 200 && answer.status !== 404) return answer;
+  const { [url]: _from, ...from } = state.from ?? {};
+  const { [url]: _newTab, ...newTab } = state.newTab ?? {};
+  const { [url]: _title, ...titles } = state.titles ?? {};
+  const { [url]: _seen, ...seen } = state.seen ?? {};
+  const kept = { ...state, visited: state.visited.filter((page) => page !== url), from, newTab, titles, seen };
+  await chrome.storage.local.set(active ? { recording: kept } : { lastSession: kept });
+  return { status: 200, body: {} };
 }
 
 /*
@@ -198,6 +258,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     else answer(inTurn(startSession));
   }
   else if (message?.type === "stop") answer(inTurn(stopSession));
+  else if (message?.type === "remove") answer(inTurn(() => removePage(message.url)));
   else return;
   return true; // The reply is sent asynchronously.
 });
@@ -222,6 +283,11 @@ if (chrome.webNavigation) {
 // Any tab opened during the session starts blank, unless a link opened it (see above).
 chrome.tabs.onCreated.addListener(({ id }) => {
   inTurn(() => tabOpened(id)).catch((error) => console.error("Noting a new tab failed:", error));
+});
+// A page's title, once it loads. Chrome gives a tab's title only with the "tabs" permission.
+chrome.tabs.onUpdated.addListener((_tabId, { title }, { url }) => {
+  if (!title || !url || !/^https?:/.test(url)) return;
+  inTurn(() => pageTitled(url, title)).catch((error) => console.error("Noting a page title failed:", error));
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   inTurn(() => tabClosed(tabId)).catch((error) => console.error("Forgetting a tab failed:", error));

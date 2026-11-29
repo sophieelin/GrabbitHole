@@ -177,6 +177,66 @@ describe("Stopping a browsing session", () => {
   });
 });
 
+describe("Removing a page from a session", () => {
+  test("the owner removes a page, and its connections go with it", async () => {
+    const { api, researcher, start, graphOf } = await setup();
+    const browsingSession = await start();
+    const visit = async (url: string, sourceUrl: string) =>
+      ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url, sourceUrl }));
+    await visit(ARTICLE, ARTICLE);
+    await visit(MUSEUM, ARTICLE);
+    await visit(PAPER, MUSEUM);
+    await graphOf(browsingSession);
+
+    ok(await api["/sessions/remove-page"]({ session: researcher.session, browsingSession, url: MUSEUM }));
+
+    const { urls, connections } = await graphOf(browsingSession);
+    // The source reactions run in no particular order, so the remaining sources are compared as a set.
+    expect(urls.toSorted()).toEqual([ARTICLE, PAPER].toSorted());
+    expect(connections).toEqual([]);
+  });
+
+  test("a stopped session's page can still be removed", async () => {
+    const { api, researcher, start, graphOf } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+    await graphOf(browsingSession);
+
+    ok(await api["/sessions/remove-page"]({ session: researcher.session, browsingSession, url: ARTICLE }));
+
+    expect(await graphOf(browsingSession)).toEqual({ urls: [], connections: [] });
+  });
+
+  test("a page not in the graph is not found, and only the owner can remove one", async () => {
+    const { api, researcher, other, start, graphOf } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await graphOf(browsingSession);
+
+    expect(await api["/sessions/remove-page"]({ session: researcher.session, browsingSession, url: PAPER })).toEqual({
+      error: "PAGE_NOT_FOUND",
+    });
+    expect(await api["/sessions/remove-page"]({ session: other.session, browsingSession, url: ARTICLE })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/remove-page"]({ session: researcher.session, browsingSession: "missing" as Session, url: ARTICLE }),
+    ).toEqual({ error: "SESSION_NOT_FOUND" });
+    expect((await graphOf(browsingSession)).urls).toEqual([ARTICLE]);
+  });
+
+  test("a caller who is not signed in cannot remove a page", async () => {
+    const { api, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api.auth.logout({ session: researcher.session }));
+
+    expect(await api["/sessions/remove-page"]({ session: researcher.session, browsingSession, url: ARTICLE })).toEqual({
+      error: "NOT_SIGNED_IN",
+    });
+  });
+});
+
 describe("Reading a session's graph", () => {
   test("the owner sees the session's sources and connections, with contributors", async () => {
     const { application, api, researcher, start } = await setup();
