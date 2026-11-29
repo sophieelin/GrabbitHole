@@ -269,6 +269,35 @@ describe("Connecting two pages of a session", () => {
   });
 });
 
+describe("Naming a session", () => {
+  test("the owner names a stopped session, and the list shows the name", async () => {
+    const { api, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+
+    ok(await api["/sessions/name"]({ session: researcher.session, browsingSession, name: "Roman concrete" }));
+
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({
+      sessions: [{ browsingSession, status: "STOPPED", name: "Roman concrete" }],
+    });
+  });
+
+  test("an empty name is refused, someone else cannot name it, and an unknown session is not found", async () => {
+    const { api, researcher, other, start } = await setup();
+    const browsingSession = await start();
+
+    expect(await api["/sessions/name"]({ session: researcher.session, browsingSession, name: "  " })).toEqual({
+      error: "EMPTY_NAME",
+    });
+    expect(await api["/sessions/name"]({ session: other.session, browsingSession, name: "Mine now" })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/name"]({ session: researcher.session, browsingSession: "missing" as Session, name: "Any" }),
+    ).toEqual({ error: "SESSION_NOT_FOUND" });
+  });
+});
+
 describe("Listing browsing sessions", () => {
   test("the signed-in user sees only their own sessions, newest first, with status", async () => {
     const { api, researcher, other, start } = await setup();
@@ -282,8 +311,8 @@ describe("Listing browsing sessions", () => {
 
     expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({
       sessions: [
-        { browsingSession: second, status: "ACTIVE" },
-        { browsingSession: first, status: "STOPPED" },
+        { browsingSession: second, status: "ACTIVE", name: "" },
+        { browsingSession: first, status: "STOPPED", name: "" },
       ],
     });
   });

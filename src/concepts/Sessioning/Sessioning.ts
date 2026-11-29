@@ -4,6 +4,7 @@ export class SessionNotFound extends Error {}
 export class SessionNotActive extends Error {}
 export class ItemAlreadySet extends Error {}
 export class ItemAlreadyAssociated extends Error {}
+export class EmptyName extends Error {}
 
 export type Session = string & { readonly __brand: "Session" };
 export type Status = "ACTIVE" | "STOPPED";
@@ -25,6 +26,8 @@ interface SessionDocument<User, Item> {
   _id: Session;
   user: User;
   status: Status;
+  /** Absent on sessions stored before sessions had names, which read as the empty string. */
+  name?: string;
   visited: string[];
   item?: Item;
   started?: Date;
@@ -63,7 +66,7 @@ export class SessioningConcept<User extends string, Item extends string> {
 
   async startSession({ user }: { user: User }) {
     const session = crypto.randomUUID() as Session;
-    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", visited: [], started: new Date() });
+    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", name: "", visited: [], started: new Date() });
     return { session };
   }
 
@@ -115,6 +118,15 @@ export class SessioningConcept<User extends string, Item extends string> {
     return {};
   }
 
+  async nameSession({ session, name }: { session: Session; name: string }) {
+    const trimmed = name.trim();
+    const found = await this.sessions.findOne({ _id: session });
+    if (found === null) throw new SessionNotFound(NO_SESSION);
+    if (trimmed === "") throw new EmptyName("A session's name cannot be empty.");
+    await this.sessions.updateOne({ _id: session }, { $set: { name: trimmed } });
+    return {};
+  }
+
   async stopSession({ session }: { session: Session }) {
     const stopped = await this.sessions.findOneAndUpdate(
       { _id: session, status: "ACTIVE" },
@@ -141,7 +153,7 @@ export class SessioningConcept<User extends string, Item extends string> {
       .find({ user } as Filter<SessionDocument<User, Item>>)
       .sort({ started: -1, _id: 1 })
       .toArray();
-    return found.map(({ _id, status }) => ({ session: _id, status }));
+    return found.map(({ _id, status, name }) => ({ session: _id, status, name: name ?? "" }));
   }
 
   async _getItem({ session }: { session: Session }) {

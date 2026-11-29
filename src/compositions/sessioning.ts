@@ -140,8 +140,38 @@ const StopSession = endpoint(
 );
 
 /** A user's own browsing sessions, most recently started first, each with its status. */
-const SessionsOf = former("the browsing sessions of (user)", ({ user }, { browsingSession, status }) =>
-  each(Sessioning._sessions({ user }).is({ session: browsingSession, status })).form({ browsingSession, status }),
+const SessionsOf = former("the browsing sessions of (user)", ({ user }, { browsingSession, status, name }) =>
+  each(Sessioning._sessions({ user }).is({ session: browsingSession, status, name })).form({
+    browsingSession,
+    status,
+    name,
+  }),
+);
+
+/** The session's owner names it, while it records or after it stops, so they can find it again. */
+const NameSession = endpoint(
+  "/sessions/name",
+  ({ session, user, browsingSession, name }) =>
+    receive({ session, browsingSession, name })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(Sessioning._session({ session: browsingSession }).is({ user }))
+          .then(Sessioning.nameSession({ session: browsingSession, name }).responds({}))
+          .then(respond({}))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
 );
 
 /** The signed-in user lists their own browsing sessions, so they can return to one to review it. */
@@ -301,5 +331,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, RemovePage, AddConnection, ListSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, RemovePage, AddConnection, ListSessions, GetSessionGraph },
 };

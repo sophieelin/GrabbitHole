@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  EmptyName,
   ItemAlreadyAssociated,
   ItemAlreadySet,
   type Session,
@@ -68,9 +69,30 @@ describe("Sessioning", () => {
     await sessioning.startSession({ user: "amber" as User });
 
     expect(await sessioning._sessions({ user: dylan })).toEqual([
-      { session: second, status: "ACTIVE" },
-      { session: first, status: "STOPPED" },
+      { session: second, status: "ACTIVE", name: "" },
+      { session: first, status: "STOPPED", name: "" },
     ]);
+  });
+
+  test("nameSession names a session, active or stopped, without surrounding spaces", async () => {
+    const { sessioning } = await setup();
+    const { session } = await sessioning.startSession({ user: dylan });
+    await sessioning.nameSession({ session, name: "  Roman concrete  " });
+    expect(await sessioning._sessions({ user: dylan })).toEqual([{ session, status: "ACTIVE", name: "Roman concrete" }]);
+
+    await sessioning.stopSession({ session });
+    await sessioning.nameSession({ session, name: "Pantheon" });
+    expect(await sessioning._sessions({ user: dylan })).toEqual([{ session, status: "STOPPED", name: "Pantheon" }]);
+  });
+
+  test("nameSession refuses an empty name with EMPTY_NAME and an unknown session with SESSION_NOT_FOUND", async () => {
+    const { sessioning } = await setup();
+    const { session } = await sessioning.startSession({ user: dylan });
+    await sessioning.nameSession({ session, name: "Kept" });
+
+    await expect(sessioning.nameSession({ session, name: "   " })).rejects.toThrow(EmptyName);
+    await expect(sessioning.nameSession({ session: "missing" as Session, name: "Any" })).rejects.toThrow(SessionNotFound);
+    expect(await sessioning._sessions({ user: dylan })).toEqual([{ session, status: "ACTIVE", name: "Kept" }]);
   });
 
   test("a sourceUrl not yet visited is added to the visited URLs too", async () => {

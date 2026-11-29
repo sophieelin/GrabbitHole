@@ -4,6 +4,7 @@ import type { Db } from "mongodb";
 import type { Graph } from "../DiscoveryLinking/DiscoveryLinking.ts";
 import type { User } from "../Registering/Registering.ts";
 import {
+  EmptyName,
   ItemAlreadyAssociated,
   ItemAlreadySet,
   SessionNotActive,
@@ -21,6 +22,7 @@ export const sessioning = registerConcept({
     SESSION_NOT_ACTIVE: SessionNotActive,
     ITEM_ALREADY_SET: ItemAlreadySet,
     ITEM_ALREADY_ASSOCIATED: ItemAlreadyAssociated,
+    EMPTY_NAME: EmptyName,
   },
   floors: { mongo: ({ database }: { database: Db }, name: string) => new Sessioning(database, name) },
 });
