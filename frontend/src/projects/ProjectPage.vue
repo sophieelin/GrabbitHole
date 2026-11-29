@@ -904,7 +904,7 @@ if (failures.length > 0) {
       <div class="workspace">
         <div v-if="graph.sources.length === 0" class="empty">
           <h2>No sources yet</h2>
-          <p>Record a browsing session with the GrabbitHole extension, stop it, and add it to this project from the extension. The pages you visited and the links you followed will show up here.</p>
+          <p>Record a browsing session with the GrabbitHole extension and save it into this project. Then open it from Saved sessions and propose it. Once it's accepted, the pages you visited and the links you followed will show up here.</p>
         </div>
         <div v-else class="drawing">
           <GraphCanvas
