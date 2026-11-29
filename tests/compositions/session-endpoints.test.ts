@@ -305,6 +305,41 @@ describe("Removing a connection from a session", () => {
   });
 });
 
+describe("Saving a session into a project", () => {
+  test("the owner files it in a project they are in, which leaves the project's graph as it was", async () => {
+    const { application, api, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project }));
+
+    const { Sessioning } = application.concepts;
+    expect(await Sessioning._sessionsIn({ user: researcher.user, folder: project })).toEqual([
+      { session: browsingSession, status: "ACTIVE", name: "" },
+    ]);
+    const { graph } = ok(await api["/projects/graph"]({ session: researcher.session, project }));
+    expect(graph.sources).toEqual([]);
+  });
+
+  test("a project the owner is not in is forbidden, an unknown one is not found, and only the owner can save it", async () => {
+    const { api, researcher, other, start } = await setup();
+    const browsingSession = await start();
+    const { project: theirs } = ok(await api["/projects/create"]({ session: other.session, name: "Theirs" }));
+    const { project: mine } = ok(await api["/projects/create"]({ session: researcher.session, name: "Mine" }));
+
+    expect(await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project: theirs })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project: "missing" as typeof mine }),
+    ).toEqual({ error: "PROJECT_NOT_FOUND" });
+    expect(await api["/sessions/save-to"]({ session: other.session, browsingSession, project: theirs })).toEqual({
+      error: "FORBIDDEN",
+    });
+  });
+});
+
 describe("Naming a session", () => {
   test("the owner names a stopped session, and the list shows the name", async () => {
     const { api, researcher, start } = await setup();

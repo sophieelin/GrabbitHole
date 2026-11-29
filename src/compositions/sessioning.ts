@@ -4,7 +4,7 @@ import { concepts } from "../concepts.ts";
 import { ResearchGraph } from "./project-graphs.ts";
 import { textInput } from "./reusable/inputs.ts";
 
-const { Sessioning, DiscoveryLinking, SignIn } = concepts;
+const { Collaborating, Sessioning, DiscoveryLinking, SignIn } = concepts;
 
 /** createSessionGraph and associateSessionGraph: each new session gets its own empty preliminary graph. */
 const CreateSessionGraph = reaction(({ session, graph }) =>
@@ -146,6 +146,53 @@ const SessionsOf = former("the browsing sessions of (user)", ({ user }, { browsi
     status,
     name,
   }),
+);
+
+/**
+ * The session's owner saves it into one of their projects, to review and propose there later. It
+ * is filed only, not proposed: the project's graph does not change. Filing it again moves it.
+ */
+const SaveToProject = endpoint(
+  "/sessions/save-to",
+  ({ session, user, browsingSession, project }) =>
+    receive({ session, browsingSession, project })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Collaborating._canView({ project, user }).is({ allowed: true }),
+        )
+          .then(Sessioning.fileSession({ session: browsingSession, folder: project }).responds({}))
+          .then(respond({}))
+          .named("ownerAndMember"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Collaborating._project({ project }).is({}),
+          Collaborating._canView({ project, user }).is({ allowed: false }),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Collaborating._project({ project })),
+        )
+          .then(respond({ error: "PROJECT_NOT_FOUND" }))
+          .named("unknownProject"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
 );
 
 /** The session's owner names it, while it records or after it stops, so they can find it again. */
@@ -370,5 +417,5 @@ const GetSessionGraph = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, RemovePage, AddConnection, RemoveConnection, ListSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, ListSessions, GetSessionGraph },
 };
