@@ -17,6 +17,9 @@ external User
 external Item
   The item a browsing session records into.
 
+external Folder
+  Where a saved session is filed, so it can be found and reviewed there later.
+
 Status is ACTIVE or STOPPED
   Whether a browsing session is still recording visits.
 ```
@@ -30,6 +33,7 @@ a set of Sessions with
   a name String
   a visited set of String
   an optional item Item
+  an optional folder Folder
 
 a set of Connections with
   a session Session
@@ -90,6 +94,15 @@ nameSession(session: Session, name: String) : returns ()
     set session's name to name without leading or trailing whitespace
     returns
 
+fileSession(session: Session, folder: Folder) : returns ()
+  where session does not exist
+  then
+    refuses SESSION_NOT_FOUND "There is no such session."
+  where session exists
+  then
+    set session's folder to folder, replacing any folder it was filed in
+    returns
+
 stopSession(session: Session) : returns ()
   where session does not exist
   then
@@ -111,6 +124,9 @@ _session(session: Session) : optional (user: User, status: Status)
 
 _sessions(user: User) : many (session: Session, status: Status, name: String)
   Returns each of the user's sessions with its status and name, most recently started first. A session that was never named has the empty string as its name. Returns no rows for a user with no sessions.
+
+_sessionsIn(user: User, folder: Folder) : many (session: Session, status: Status, name: String)
+  Returns each of the user's sessions filed in the folder, with its status and name, most recently started first. Returns no rows when there are none.
 
 _getItem(session: Session) : optional (item: Item)
   Returns the item associated with the session, or no row if the session is unknown or has none.

@@ -22,7 +22,7 @@ const STOPPED = "This session has stopped.";
  * that each item belongs to at most one session.
  */
 
-interface SessionDocument<User, Item> {
+interface SessionDocument<User, Item, Folder = string> {
   _id: Session;
   user: User;
   status: Status;
@@ -30,6 +30,7 @@ interface SessionDocument<User, Item> {
   name?: string;
   visited: string[];
   item?: Item;
+  folder?: Folder;
   started?: Date;
 }
 
@@ -41,8 +42,8 @@ interface ConnectionDocument {
 }
 
 /** Preserves the paths between visited sources so users can understand how they discovered information during a browsing session. */
-export class SessioningConcept<User extends string, Item extends string> {
-  private readonly sessions: Collection<SessionDocument<User, Item>>;
+export class SessioningConcept<User extends string, Item extends string, Folder extends string = string> {
+  private readonly sessions: Collection<SessionDocument<User, Item, Folder>>;
   private readonly connections: Collection<ConnectionDocument>;
   private indexes: Promise<unknown> | undefined;
 
@@ -77,7 +78,7 @@ export class SessioningConcept<User extends string, Item extends string> {
       // Only a session without an item is updated, so a second setItem cannot replace the first.
       updated = await this.sessions.updateOne(
         { _id: session, item: { $exists: false } },
-        { $set: { item } } as UpdateFilter<SessionDocument<User, Item>>,
+        { $set: { item } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
       );
     } catch (error) {
       if (isDuplicate(error)) {
@@ -99,7 +100,7 @@ export class SessioningConcept<User extends string, Item extends string> {
     // Only an active session is updated, so a visit cannot slip in after the session stops.
     const updated = await this.sessions.findOneAndUpdate(
       { _id: session, status: "ACTIVE" },
-      { $addToSet: { visited: { $each: urls } } } as UpdateFilter<SessionDocument<User, Item>>,
+      { $addToSet: { visited: { $each: urls } } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
     );
     if (updated === null) await this.#refuse(session);
     if (linked) {
@@ -127,6 +128,15 @@ export class SessioningConcept<User extends string, Item extends string> {
     return {};
   }
 
+  async fileSession({ session, folder }: { session: Session; folder: Folder }) {
+    const filed = await this.sessions.updateOne(
+      { _id: session },
+      { $set: { folder } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
+    );
+    if (filed.matchedCount === 0) throw new SessionNotFound(NO_SESSION);
+    return {};
+  }
+
   async stopSession({ session }: { session: Session }) {
     const stopped = await this.sessions.findOneAndUpdate(
       { _id: session, status: "ACTIVE" },
@@ -150,7 +160,15 @@ export class SessioningConcept<User extends string, Item extends string> {
 
   async _sessions({ user }: { user: User }) {
     const found = await this.sessions
-      .find({ user } as Filter<SessionDocument<User, Item>>)
+      .find({ user } as Filter<SessionDocument<User, Item, Folder>>)
+      .sort({ started: -1, _id: 1 })
+      .toArray();
+    return found.map(({ _id, status, name }) => ({ session: _id, status, name: name ?? "" }));
+  }
+
+  async _sessionsIn({ user, folder }: { user: User; folder: Folder }) {
+    const found = await this.sessions
+      .find({ user, folder } as Filter<SessionDocument<User, Item, Folder>>)
       .sort({ started: -1, _id: 1 })
       .toArray();
     return found.map(({ _id, status, name }) => ({ session: _id, status, name: name ?? "" }));
@@ -162,7 +180,7 @@ export class SessioningConcept<User extends string, Item extends string> {
   }
 
   async _getSessionByItem({ item }: { item: Item }) {
-    const found = await this.sessions.findOne({ item } as Filter<SessionDocument<User, Item>>);
+    const found = await this.sessions.findOne({ item } as Filter<SessionDocument<User, Item, Folder>>);
     return found === null ? [] : [{ session: found._id }];
   }
 

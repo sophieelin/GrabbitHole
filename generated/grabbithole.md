@@ -84,9 +84,9 @@ Defined in [Collaborating](../design/concepts/Collaborating.md), line 2.
 
 #### Instances
 
-- `Collaborating` — instance of `Collaborating` — [GrabbitHole types](../design/types.md), line 29.
-  - `Item` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 31.
-  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 30.
+- `Collaborating` — instance of `Collaborating` — [GrabbitHole types](../design/types.md), line 30.
+  - `Item` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 32.
+  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 31.
 
 ### Contributing
 
@@ -114,10 +114,10 @@ Defined in [Contributing](../design/concepts/Contributing.md), line 2.
 
 #### Instances
 
-- `Contributing` — instance of `Contributing` — [GrabbitHole types](../design/types.md), line 33.
-  - `Change` is `Text` — [GrabbitHole types](../design/types.md), line 36.
-  - `Item` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 35.
-  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 34.
+- `Contributing` — instance of `Contributing` — [GrabbitHole types](../design/types.md), line 34.
+  - `Change` is `Text` — [GrabbitHole types](../design/types.md), line 37.
+  - `Item` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 36.
+  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 35.
 
 ### DiscoveryLinking
 
@@ -167,8 +167,8 @@ Defined in [DiscoveryLinking](../design/concepts/DiscoveryLinking.md), line 1.
 
 #### Instances
 
-- `DiscoveryLinking` — instance of `DiscoveryLinking` — [GrabbitHole types](../design/types.md), line 26.
-  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 27.
+- `DiscoveryLinking` — instance of `DiscoveryLinking` — [GrabbitHole types](../design/types.md), line 27.
+  - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 28.
 
 ### Grouping
 
@@ -199,9 +199,9 @@ Defined in [Grouping](../design/concepts/Grouping.md), line 1.
 
 #### Instances
 
-- `Grouping` — instance of `Grouping` — [GrabbitHole types](../design/types.md), line 38.
-  - `Item` is `DiscoveryLinking.Source` — [GrabbitHole types](../design/types.md), line 39.
-  - `Scope` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 40.
+- `Grouping` — instance of `Grouping` — [GrabbitHole types](../design/types.md), line 39.
+  - `Item` is `DiscoveryLinking.Source` — [GrabbitHole types](../design/types.md), line 40.
+  - `Scope` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 41.
 
 ### Registering
 
@@ -239,6 +239,8 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 - `nameSession(session: Session, name: String) : returns ()`
   - Refuses `SESSION_NOT_FOUND`: There is no such session.
   - Refuses `EMPTY_NAME`: A session's name cannot be empty.
+- `fileSession(session: Session, folder: Folder) : returns ()`
+  - Refuses `SESSION_NOT_FOUND`: There is no such session.
 - `stopSession(session: Session) : returns ()`
   - Refuses `SESSION_NOT_FOUND`: There is no such session.
   - Refuses `SESSION_NOT_ACTIVE`: This session has stopped.
@@ -247,6 +249,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 
 - `_session(session: Session) : optional (user: User, status: Status)`
 - `_sessions(user: User) : many (session: Session, status: Status, name: String)`
+- `_sessionsIn(user: User, folder: Folder) : many (session: Session, status: Status, name: String)`
 - `_getItem(session: Session) : optional (item: Item)`
 - `_getSessionByItem(item: Item) : optional (session: Session)`
 - `_visited(session: Session) : many (url: String)`
@@ -255,6 +258,7 @@ Defined in [Sessioning](../design/concepts/Sessioning.md), line 1.
 #### Instances
 
 - `Sessioning` — instance of `Sessioning` — [GrabbitHole types](../design/types.md), line 22.
+  - `Folder` is `Collaborating.Project` — [GrabbitHole types](../design/types.md), line 25.
   - `Item` is `DiscoveryLinking.Graph` — [GrabbitHole types](../design/types.md), line 24.
   - `User` is `Registering.User` — [GrabbitHole types](../design/types.md), line 23.
 

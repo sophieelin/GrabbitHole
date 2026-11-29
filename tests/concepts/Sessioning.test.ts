@@ -74,6 +74,33 @@ describe("Sessioning", () => {
     ]);
   });
 
+  test("fileSession files a session in a folder, and _sessionsIn lists only the user's sessions there", async () => {
+    const { sessioning } = await setup();
+    const { session: first } = await sessioning.startSession({ user: dylan });
+    await Bun.sleep(2);
+    const { session: second } = await sessioning.startSession({ user: dylan });
+    const { session: elsewhere } = await sessioning.startSession({ user: dylan });
+    const { session: someoneElses } = await sessioning.startSession({ user: "amber" as User });
+    await sessioning.fileSession({ session: first, folder: "roman" });
+    await sessioning.fileSession({ session: second, folder: "roman" });
+    await sessioning.fileSession({ session: elsewhere, folder: "greek" });
+    await sessioning.fileSession({ session: someoneElses, folder: "roman" });
+
+    expect(await sessioning._sessionsIn({ user: dylan, folder: "roman" })).toEqual([
+      { session: second, status: "ACTIVE", name: "" },
+      { session: first, status: "ACTIVE", name: "" },
+    ]);
+
+    // Filing it again moves it.
+    await sessioning.fileSession({ session: elsewhere, folder: "roman" });
+    expect(await sessioning._sessionsIn({ user: dylan, folder: "greek" })).toEqual([]);
+  });
+
+  test("fileSession refuses an unknown session with SESSION_NOT_FOUND", async () => {
+    const { sessioning } = await setup();
+    await expect(sessioning.fileSession({ session: "missing" as Session, folder: "roman" })).rejects.toThrow(SessionNotFound);
+  });
+
   test("nameSession names a session, active or stopped, without surrounding spaces", async () => {
     const { sessioning } = await setup();
     const { session } = await sessioning.startSession({ user: dylan });
