@@ -5,12 +5,12 @@ const props = withDefaults(defineProps<{ username: string; size?: number }>(), {
 
 /** Pairs of background and text colors; a username always maps to the same pair. */
 const colors = [
-  ["#e1e9fb", "#1d3f8f"],
-  ["#f7e3d2", "#7a3a0e"],
-  ["#e3f1e6", "#2b6a43"],
-  ["#f6e6f3", "#7d2c6c"],
-  ["#e3e1fb", "#312a99"],
-  ["#fbf0cf", "#6b4e07"],
+  ["#eeecfa", "#473bb5"],
+  ["#e6eef8", "#2f5683"],
+  ["#e5f2ef", "#235f5a"],
+  ["#f3eaf5", "#6a4374"],
+  ["#f8efe0", "#74520f"],
+  ["#f7e8ee", "#8f3f5d"],
 ];
 
 const style = computed(() => {
@@ -30,7 +30,7 @@ const style = computed(() => {
   place-items: center;
   flex: none;
   border-radius: 50%;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 </style>

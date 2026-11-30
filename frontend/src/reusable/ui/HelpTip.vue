@@ -41,15 +41,15 @@ function escape(event: KeyboardEvent) {
 .mark {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   padding: 0;
-  border: 1.5px solid var(--color-border);
+  border: 1px solid var(--color-border);
   border-radius: 50%;
   background: var(--color-surface);
   color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
 }
 .mark:hover,
 .mark[aria-expanded="true"] {
@@ -63,8 +63,9 @@ function escape(event: KeyboardEvent) {
   z-index: 20;
   width: max-content;
   max-width: min(290px, 70vw);
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
   background: var(--color-tip);
   color: #f3f4f9;
   font-size: var(--text-xs);

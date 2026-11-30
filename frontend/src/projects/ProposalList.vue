@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import type { PendingProposal, ProposalId } from "../graph/types.ts";
+import Icon from "../reusable/ui/Icon.vue";
 
 /** A pending proposal as the list shows it. Removals proposed together share a batch. */
 export type ReviewRow = PendingProposal & {
@@ -84,32 +85,32 @@ function reject(proposal: ProposalId) {
 
 <template>
   <section class="proposals" aria-label="Proposals waiting for review">
-    <h3>Waiting for review · {{ proposals.length }}</h3>
+    <h3 class="section-label">Waiting for review<span class="count">{{ proposals.length }}</span></h3>
     <p v-if="refusal" class="refusal" role="alert">{{ refusal }}</p>
-    <ul>
+    <ul class="rows">
       <template v-for="entry in entries" :key="entry.kind === 'one' ? entry.row.proposal : entry.key">
         <li v-if="entry.kind === 'one'">
-          <span class="status">Pending</span>
+          <span class="badge pending status">Pending</span>
           <span class="summary">{{ entry.row.summary }} <span class="by">from {{ entry.row.proposerName }}</span></span>
           <template v-if="canReview">
             <form v-if="rejecting === entry.row.proposal" class="reason" @submit.prevent="reject(entry.row.proposal)">
-              <input v-model="reason" type="text" maxlength="300" placeholder="Reason (optional)" aria-label="Reason for rejecting" />
-              <button type="submit" class="button outline" :disabled="busy">Reject</button>
-              <button type="button" class="text-button" @click="rejecting = null">Cancel</button>
+              <input v-model="reason" class="input" type="text" maxlength="300" placeholder="Reason (optional)" aria-label="Reason for rejecting" />
+              <button type="button" class="button ghost small" @click="rejecting = null">Cancel</button>
+              <button type="submit" class="button small danger-outline" :disabled="busy">Reject</button>
             </form>
             <span v-else class="actions">
-              <button type="button" class="button outline" :disabled="busy" @click="emit('accept', entry.row.proposal)">Accept</button>
-              <button type="button" class="text-button" :disabled="busy" @click="rejecting = entry.row.proposal">Reject</button>
+              <button type="button" class="button ghost small" :disabled="busy" @click="rejecting = entry.row.proposal">Reject</button>
+              <button type="button" class="button soft small" :disabled="busy" @click="emit('accept', entry.row.proposal)"><Icon name="check" :size="14" />Accept</button>
             </span>
           </template>
           <span v-else class="by">A reviewer decides</span>
         </li>
         <li v-else class="batch">
           <div class="head">
-            <span class="status">Pending</span>
+            <span class="badge pending status">Pending</span>
             <span class="summary">Remove {{ entry.rows.length }} sources <span class="by">from {{ entry.proposerName }}</span></span>
             <span v-if="canReview" class="actions">
-              <button type="button" class="button outline" :disabled="busy" @click="apply(entry.rows)">{{ applyLabel(entry.rows) }}</button>
+              <button type="button" class="button soft small" :disabled="busy" @click="apply(entry.rows)">{{ applyLabel(entry.rows) }}</button>
             </span>
             <span v-else class="by">A reviewer decides each one</span>
           </div>
@@ -134,37 +135,43 @@ function reject(proposal: ProposalId) {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-  max-height: 240px;
-  overflow-y: auto;
 }
-h3 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+.section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.count {
+  font-weight: 400;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 ul {
   list-style: none;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
-li {
+.rows {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.rows > li {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3);
-  font-size: var(--text-sm);
+  padding: 10px var(--space-3) 10px var(--space-4);
+  font-size: var(--text-base);
 }
-.batch {
+.rows > li + li {
+  border-top: 1px solid var(--color-line);
+}
+.rows > .batch {
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 .batch .head {
   display: flex;
@@ -173,13 +180,14 @@ li {
   gap: var(--space-3);
 }
 .hint {
-  margin-left: calc(70px + var(--space-3));
+  margin-left: calc(62px + var(--space-3));
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 .sources {
   gap: 2px;
-  margin-left: calc(70px + var(--space-3));
+  margin-left: calc(62px + var(--space-3));
+  font-size: var(--text-sm);
 }
 .sources label {
   display: flex;
@@ -196,12 +204,8 @@ li {
 }
 .status {
   flex: none;
-  width: 70px;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-pending);
+  justify-content: center;
+  width: 62px;
 }
 .summary {
   flex: 1;
@@ -216,29 +220,24 @@ li {
 .reason {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
-.button {
-  min-height: 32px;
-  padding: 0 var(--space-3);
+.reason .input {
+  width: 220px;
+  min-height: var(--control-sm);
+  margin-right: var(--space-1);
   font-size: var(--text-sm);
 }
-.text-button {
-  font-size: var(--text-sm);
-  font-weight: 400;
-  color: var(--color-text-muted);
-  text-decoration: underline;
-}
-.reason input {
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-}
-@media (max-width: 800px) {
-  .proposals {
-    max-height: none;
+@media (max-width: 600px) {
+  .hint,
+  .sources {
+    margin-left: 0;
+  }
+  .reason {
+    flex-wrap: wrap;
+  }
+  .reason .input {
+    width: 100%;
   }
 }
 </style>

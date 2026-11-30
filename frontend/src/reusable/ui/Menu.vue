@@ -38,7 +38,7 @@ onUnmounted(close);
     <button ref="button" type="button" class="icon-button" :aria-label="label" :aria-expanded="open" @click="toggle">
       <slot name="button"><Icon name="more" /></slot>
     </button>
-    <div v-if="open" class="items" @click="close">
+    <div v-if="open" class="items menu-surface" @click="close">
       <slot />
     </div>
   </div>
@@ -50,36 +50,33 @@ onUnmounted(close);
 }
 .icon-button[aria-expanded="true"] {
   color: var(--color-text);
-  background: var(--color-line);
+  background: var(--color-surface-muted);
 }
 .items {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  min-width: 200px;
+  z-index: 30;
   max-width: 280px;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-popover);
 }
 /* Each item is a button with an icon and a label, and an optional `.detail` line under the label. */
 .items :slotted(button) {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 9px 10px;
+  min-height: 32px;
+  padding: 6px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
+  font-size: var(--text-sm);
+  line-height: 20px;
   text-align: left;
 }
-.items :slotted(button:hover) {
-  background: var(--color-page);
+.items :slotted(button:hover),
+.items :slotted(button:focus-visible) {
+  background: var(--color-surface-muted);
+  outline: none;
 }
 .items :slotted(svg) {
   flex: none;
@@ -89,5 +86,10 @@ onUnmounted(close);
   display: block;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+}
+.items :slotted(hr) {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
 }
 </style>

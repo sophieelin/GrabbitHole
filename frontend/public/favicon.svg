@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="235 135 400 400" fill="none" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
+  <style>g { stroke: #5549cd; fill: none; } circle { fill: #5549cd; stroke: none; } @media (prefers-color-scheme: dark) { g { stroke: #a9a1f2; } circle { fill: #a9a1f2; } }</style>
+  <g>
+    <path d="M422 348C372 298 308 248 306 196C304 166 324 150 346 151C376 152 398 186 413 222C425 252 431 280 430 348" />
+    <path d="M428 276C442 226 470 178 500 160C528 144 562 152 566 188C570 228 520 286 438 344" />
+    <path d="M420 348V452M432 350L512 392" />
+  </g>
+  <circle cx="420" cy="480" r="38" />
+  <circle cx="540" cy="410" r="35" />
+</svg>

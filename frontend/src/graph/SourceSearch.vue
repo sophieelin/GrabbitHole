@@ -148,7 +148,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeIfOutside
         <span class="name">{{ result.name }}</span>
         <span class="meta">
           <span class="domain">{{ result.domain }}</span>
-          <span v-if="result.group" class="group" :style="{ color: result.group.color }"><i class="dot"></i>{{ result.group.name }}</span>
+          <span v-if="result.group" class="group" :style="{ color: result.group.ink }"><i class="dot" :style="{ background: result.group.color }"></i>{{ result.group.name }}</span>
         </span>
       </li>
     </ul>
@@ -170,15 +170,23 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", closeIfOutside
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 36px;
-  padding: 0 6px 0 12px;
+  height: var(--control-md);
+  padding: 0 4px 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
-  color: var(--color-text-muted);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text-subtle);
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.searchbox:hover {
+  border-color: var(--color-border-strong);
 }
 .searchbox:focus-within {
-  border-color: var(--color-text);
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
 }
 .searchbox svg {
   flex: none;
@@ -195,6 +203,9 @@ input {
   color: var(--color-text);
   outline: none;
 }
+input::placeholder {
+  color: var(--color-text-subtle);
+}
 /* The browser's own clear button; the search has its own. */
 input::-webkit-search-cancel-button {
   display: none;
@@ -207,14 +218,14 @@ input::-webkit-search-cancel-button {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-muted);
   cursor: pointer;
 }
 .clear:hover {
   color: var(--color-text);
-  background: var(--color-page);
+  background: var(--color-surface-muted);
 }
 .results {
   position: absolute;
@@ -225,7 +236,7 @@ input::-webkit-search-cancel-button {
   max-height: 320px;
   overflow-y: auto;
   margin: 0;
-  padding: 6px;
+  padding: 4px;
   list-style: none;
   border-radius: var(--radius-md);
   background: var(--color-surface);
@@ -235,12 +246,12 @@ input::-webkit-search-cancel-button {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .results li.active {
-  background: var(--color-page);
+  background: var(--color-surface-muted);
 }
 .results li.none {
   color: var(--color-text-muted);
@@ -250,7 +261,7 @@ input::-webkit-search-cancel-button {
 .name {
   overflow: hidden;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -265,7 +276,6 @@ input::-webkit-search-cancel-button {
 }
 .domain {
   overflow: hidden;
-  font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -274,13 +284,12 @@ input::-webkit-search-cancel-button {
   flex: none;
   align-items: center;
   gap: 5px;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: currentColor;
 }
 /* A narrow drawing (a small window, or the source panel beside it) has no room beside the view toggle,
    so the search takes its own row under it. */

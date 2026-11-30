@@ -61,9 +61,12 @@ const emit = defineEmits<{
   deleteGroup: [group: GroupId];
 }>();
 
-const INK = "#1e2833";
-const GREY = "#8f8a7f";
-const FONT = "600 14px Helvetica, Arial, sans-serif";
+/** Links: a light neutral for every link, a darker one for the selected source's own links. */
+const INK = "#55576b";
+const GREY = "#b4b7c3";
+const FAMILY = '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif';
+const FONT = `500 13px ${FAMILY}`;
+const LABEL_FONT = `600 12px ${FAMILY}`;
 const PILL_HEIGHT = 32;
 const LABEL_HEIGHT = 34;
 const COLUMN_ROWS = 5;
@@ -76,12 +79,16 @@ interface Pill {
   x: number;
   y: number;
   color: string | null;
+  /** The group's light fill, shown when the pointer is over the source. */
+  tint: string | null;
   start: boolean;
 }
 interface Cluster {
   key: string;
   name: string;
   color: string;
+  /** The heading's text color: the group's ink shade, readable on the canvas. */
+  ink: string;
   count: number;
   x: number;
   y: number;
@@ -90,8 +97,11 @@ interface Cluster {
   pills: Pill[];
 }
 
-// Pill widths come from measuring each name, so the layout knows every size before drawing.
+// Pill widths come from measuring each name, so the layout knows every size before drawing. The
+// names are measured again once the web font has loaded, so the widths match what is drawn.
 const measure = document.createElement("canvas").getContext("2d");
+const fontLoads = ref(0);
+document.fonts?.load(FONT).then(() => fontLoads.value++, () => {});
 function widthOf(name: string): number {
   if (measure === null) return name.length * 8 + 30;
   measure.font = FONT;
@@ -102,7 +112,10 @@ const viewport = ref<HTMLElement | null>(null);
 /** The room the drawing had when it first appeared. The rows of clusters are chosen to fill it. */
 const room = ref({ width: 1100, height: 560 });
 
-const layout = computed(() => (props.mode === "path" ? pathLayout() : groupLayout()));
+const layout = computed(() => {
+  void fontLoads.value;
+  return props.mode === "path" ? pathLayout() : groupLayout();
+});
 
 /**
  * The path view: one left-to-right drawing of every source and every link. Pages where a session
@@ -114,7 +127,7 @@ function pathLayout() {
   const pills = new Map<SourceId, Pill>();
   for (const source of props.graph.sources) {
     const name = shortName(source.url);
-    pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: props.groupOf.get(source.source)?.color ?? null, start: !arrivedAt.has(source.source) });
+    pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: props.groupOf.get(source.source)?.color ?? null, tint: props.groupOf.get(source.source)?.tint ?? null, start: !arrivedAt.has(source.source) });
   }
   const followed = props.graph.connections.filter(({ source, destination }) => source !== destination && pills.has(source) && pills.has(destination));
   const trail = new dagre.graphlib.Graph();
@@ -138,7 +151,7 @@ function pathLayout() {
     const shared = from.color !== null && from.color === to.color ? from.color : GREY;
     return { connection, within: true, color: shared, path: forward ? sideways(from, to) : across(from, to) };
   });
-  const cluster: Cluster = { key: "", name: "", color: GREY, count: pills.size, x: 0, y: 0, width: 0, height: 0, pills: [...pills.values()] };
+  const cluster: Cluster = { key: "", name: "", color: GREY, ink: "#67697a", count: pills.size, x: 0, y: 0, width: 0, height: 0, pills: [...pills.values()] };
   return { clusters: [cluster], links, width: (trail.graph().width ?? 0) - left, height: trail.graph().height ?? 0, showLabels: false };
 }
 
@@ -161,7 +174,7 @@ function groupLayout() {
     const pills = new Map<SourceId, Pill>();
     for (const source of members) {
       const name = shortName(source.url);
-      pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: style?.color ?? null, start: !arrivedAt.has(source.source) });
+      pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: style?.color ?? null, tint: style?.tint ?? null, start: !arrivedAt.has(source.source) });
     }
 
     let width = 0;
@@ -194,12 +207,13 @@ function groupLayout() {
     width = Math.max(width, left - 14);
 
     const name = style?.name ?? "Not grouped yet";
-    measure && (measure.font = "700 13px Helvetica, Arial, sans-serif");
+    measure && (measure.font = LABEL_FONT);
     const labelWidth = (measure?.measureText(name.toUpperCase()).width ?? 120) * 1.18 + 40;
     clusters.push({
       key,
       name,
-      color: style?.color ?? "#5b6470",
+      color: style?.color ?? GREY,
+      ink: style?.ink ?? "#67697a",
       count: members.length,
       x: 0,
       y: 0,
@@ -714,7 +728,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
           class="label"
           :class="{ faded: selected !== null && !cluster.pills.some((pill) => near.has(pill.source.source)), grouped: cluster.key !== '' }"
           @contextmenu.prevent="openGroupMenu($event, cluster)"
-          :style="{ left: `${cluster.x}px`, top: `${cluster.y}px`, color: cluster.color }"
+          :style="{ left: `${cluster.x}px`, top: `${cluster.y}px`, color: cluster.ink }"
         >
           {{ cluster.name }}<span>{{ cluster.count }}</span>
           <button
@@ -739,6 +753,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
           :class="{
             start: pill.start,
             plain: !pill.start && pill.color === null,
+            grouped: !pill.start && pill.color !== null,
             selected: pill.source.source === selected,
             arrived: pill.source.source === arrived,
             targeted: menu?.kind === 'source' && pill.source.source === menu.source,
@@ -750,7 +765,8 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
             top: `${pill.y - PILL_HEIGHT / 2}px`,
             width: `${pill.width}px`,
             height: `${PILL_HEIGHT}px`,
-            background: pill.start ? undefined : (pill.color ?? undefined),
+            '--group': pill.color ?? undefined,
+            '--group-tint': pill.tint ?? undefined,
           }"
           :aria-pressed="selecting ? picked.has(pill.source.source) : pill.source.source === selected"
           :title="pill.source.url"
@@ -768,7 +784,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
     <div
       v-if="menu?.kind === 'group'"
       ref="menuElement"
-      class="context-menu"
+      class="context-menu menu-surface"
       role="menu"
       :aria-label="`Actions for ${menu.name}`"
       :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
@@ -776,31 +792,31 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
       @keydown="moveInMenu"
       @pointerdown="onMenuPointerDown"
     >
-      <button type="button" role="menuitem" @click="chooseForGroup($event, 'rename')"><Icon name="pencil" :size="16" />Rename group</button>
-      <button type="button" role="menuitem" :disabled="menu.count === 0" @click="chooseForGroup($event, 'select')">
+      <button type="button" role="menuitem" class="menu-item" @click="chooseForGroup($event, 'rename')"><Icon name="pencil" :size="16" />Rename group</button>
+      <button type="button" role="menuitem" class="menu-item" :disabled="menu.count === 0" @click="chooseForGroup($event, 'select')">
         <Icon name="select" :size="16" />Select all sources
       </button>
       <hr role="separator" />
-      <button type="button" role="menuitem" class="danger" @click="chooseForGroup($event, 'delete')"><Icon name="trash" :size="16" />Delete group</button>
+      <button type="button" role="menuitem" class="menu-item danger" @click="chooseForGroup($event, 'delete')"><Icon name="trash" :size="16" />Delete group</button>
     </div>
     <div
       v-else-if="menu?.kind === 'source'"
       ref="menuElement"
-      class="context-menu"
+      class="context-menu menu-surface"
       role="menu"
       :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
       @contextmenu.prevent
       @keydown="moveInMenu"
       @pointerdown="onMenuPointerDown"
     >
-      <button type="button" role="menuitem" @click="choose($event, 'switch')">{{ otherView }}</button>
+      <button type="button" role="menuitem" class="menu-item" @click="choose($event, 'switch')">{{ otherView }}</button>
       <hr role="separator" />
-      <button type="button" role="menuitem" :disabled="webAddress(menu.url) === null" @click="choose($event, 'open')">
+      <button type="button" role="menuitem" class="menu-item" :disabled="webAddress(menu.url) === null" @click="choose($event, 'open')">
         <Icon name="external" :size="16" />Open original website
       </button>
-      <button type="button" role="menuitem" @click="choose($event, 'copy')"><Icon name="copy" :size="16" />Copy source URL</button>
+      <button type="button" role="menuitem" class="menu-item" @click="choose($event, 'copy')"><Icon name="copy" :size="16" />Copy source URL</button>
       <hr role="separator" />
-      <button type="button" role="menuitem" class="danger" @click="choose($event, 'remove')"><Icon name="trash" :size="16" />Propose removal</button>
+      <button type="button" role="menuitem" class="menu-item danger" @click="choose($event, 'remove')"><Icon name="trash" :size="16" />Propose removal</button>
     </div>
     <p class="copy-status" :class="{ shown: copyStatus, failed: copyStatus && !copyStatus.copied }" role="status">
       <template v-if="copyStatus?.copied"><Icon name="check" :size="15" />URL copied</template>
@@ -835,32 +851,32 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 }
 .links > path {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.5;
   transition: opacity 0.15s;
 }
 .links > path.hot {
-  stroke-width: 2.8;
+  stroke-width: 2;
 }
 .links > path.faded {
   opacity: 0.14;
 }
+/* A group's heading: its name in the group's color, the count beside it, and its "…" menu. */
 .label {
   position: absolute;
   margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
   transition: opacity 0.15s;
 }
 .label span {
-  margin-left: 7px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  margin-left: 6px;
   font-weight: 400;
   letter-spacing: 0;
-  opacity: 0.75;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 .label.faded {
   opacity: 0.25;
@@ -875,15 +891,17 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-left: 6px;
+  margin-left: 4px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: inherit;
+  color: var(--color-text-muted);
   opacity: 0;
   cursor: pointer;
-  transition: opacity 0.15s;
+  transition:
+    opacity 0.15s,
+    background-color 0.12s;
 }
 .label:hover .group-more,
 .group-more:focus-visible,
@@ -893,10 +911,17 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 .group-more:hover,
 .group-more:focus-visible,
 .group-more.open {
-  background: var(--color-surface);
-  box-shadow: 0 0 0 1px var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   outline: none;
 }
+.group-more:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+/*
+ * A source. A plain one is white with a hairline border; one in a group takes a soft tint of the
+ * group's color (`--group`) with its name in that color; one where a session started is dark.
+ */
 .pill {
   position: absolute;
   display: flex;
@@ -904,66 +929,97 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   justify-content: center;
   padding: 0;
   border: 0;
-  border-radius: 999px;
-  box-shadow: 0 1px 2px rgba(30, 40, 51, 0.18);
-  font: 600 14px Helvetica, Arial, sans-serif;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 0 0 1px var(--color-border-strong),
+    0 1px 2px rgba(36, 36, 56, 0.05);
+  font: 500 13px var(--font-sans);
   white-space: nowrap;
-  color: #fff;
+  color: var(--color-text);
   cursor: pointer;
   transition:
     opacity 0.15s,
     box-shadow 0.15s,
-    transform 0.15s;
+    background-color 0.15s;
+}
+/* A source in a group stays white: a border in the group's color and a short bar on its left edge
+   mark the membership, and its name stays in the text color. */
+.pill.grouped {
+  background: var(--color-surface);
+  box-shadow:
+    inset 3px 0 0 var(--group),
+    inset 0 0 0 1px color-mix(in srgb, var(--group) 55%, #ffffff),
+    0 1px 2px rgba(36, 36, 56, 0.05);
 }
 .pill.start {
   background: var(--color-text);
-}
-.pill.plain {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1.5px #b9b1a2;
-  color: var(--color-text);
-}
-.pill:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(30, 40, 51, 0.22);
+  box-shadow: 0 1px 2px rgba(36, 36, 56, 0.16);
+  color: #ffffff;
 }
 .pill.plain:hover {
   box-shadow:
-    inset 0 0 0 1.5px var(--color-text),
-    0 3px 8px rgba(30, 40, 51, 0.12);
+    inset 0 0 0 1px #9fa2b2,
+    0 2px 6px rgba(36, 36, 56, 0.08);
 }
+.pill.grouped:hover {
+  background: var(--group-tint);
+  box-shadow:
+    inset 3px 0 0 var(--group),
+    inset 0 0 0 1px var(--group),
+    0 2px 6px rgba(36, 36, 56, 0.08);
+}
+.pill.start:hover {
+  background: #34344d;
+  box-shadow: 0 2px 6px rgba(36, 36, 56, 0.2);
+}
+/* The selected source: an accent ring with a gap of canvas between it and the source. */
 .pill.selected,
 .pill.selected:hover {
-  transform: none;
   box-shadow:
-    0 0 0 3px var(--graph-bg, #faf6ee),
-    0 0 0 6px var(--color-text);
+    0 0 0 2px var(--graph-bg, #ffffff),
+    0 0 0 4px var(--color-accent);
+}
+.pill.grouped.selected,
+.pill.grouped.selected:hover {
+  box-shadow:
+    inset 3px 0 0 var(--group),
+    inset 0 0 0 1px color-mix(in srgb, var(--group) 55%, #ffffff),
+    0 0 0 2px var(--graph-bg, #ffffff),
+    0 0 0 4px var(--color-accent);
+}
+.pill.plain.selected,
+.pill.plain.selected:hover {
+  box-shadow:
+    inset 0 0 0 1px #9fa2b2,
+    0 0 0 2px var(--graph-bg, #ffffff),
+    0 0 0 4px var(--color-accent);
 }
 .pill.faded {
-  opacity: 0.18;
+  opacity: 0.2;
 }
-/* Selection mode: a thin rust frame around the drawing says clicks now pick sources. */
+/* Selection mode: a thin accent frame around the drawing says clicks now pick sources. */
 .viewport.selecting {
-  box-shadow: inset 0 0 0 2px var(--color-accent);
+  box-shadow: inset 0 0 0 2px var(--color-accent-line);
   cursor: default;
 }
 /*
  * The round mark on every source in selection mode, on the pill's top left corner so it never
- * covers the name; it fills in rust with a check when the source is picked.
+ * covers the name; it fills in with the accent and a check when the source is picked.
  */
 .tick {
   position: absolute;
   top: -7px;
-  left: -5px;
+  left: -6px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--color-text-muted);
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-border-strong);
   border-radius: 50%;
   background: var(--color-surface);
   color: #fff;
-  box-shadow: 0 1px 2px rgba(30, 40, 51, 0.18);
+  box-shadow: 0 1px 2px rgba(36, 36, 56, 0.12);
 }
 .tick.on {
   border-color: var(--color-accent);
@@ -972,7 +1028,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   opacity: 1;
 }
 /*
- * A picked source: a thin rust outline right at its edge, with the check mark on its corner. An
+ * A picked source: an accent outline right at its edge, with the check mark on its corner. An
  * outline takes no room, so the pill keeps its size, its place, and its own border and shadow.
  */
 .pill.picked {
@@ -982,12 +1038,12 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 /* The source the open menu is about, which need not be the selected one. */
 .pill.targeted {
   opacity: 1;
-  outline: 2px dashed var(--color-text-muted);
+  outline: 1.5px dashed var(--color-text-muted);
   outline-offset: 3px;
 }
 /* The selected source's own menu: the dashes go outside its solid ring, so both can be seen. */
 .pill.selected.targeted {
-  outline-offset: 9px;
+  outline-offset: 7px;
 }
 /* A source that just arrived from the other view: a ring in the accent color spreads out from it twice. */
 .pill.arrived {
@@ -996,15 +1052,15 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 @keyframes arrive {
   from {
     box-shadow:
-      0 0 0 3px var(--graph-bg, #faf6ee),
-      0 0 0 6px var(--color-text),
-      0 0 0 6px var(--color-accent);
+      0 0 0 2px var(--graph-bg, #ffffff),
+      0 0 0 4px var(--color-accent),
+      0 0 0 4px rgba(85, 73, 205, 0.45);
   }
   to {
     box-shadow:
-      0 0 0 3px var(--graph-bg, #faf6ee),
-      0 0 0 6px var(--color-text),
-      0 0 0 22px transparent;
+      0 0 0 2px var(--graph-bg, #ffffff),
+      0 0 0 4px var(--color-accent),
+      0 0 0 20px rgba(85, 73, 205, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1015,55 +1071,10 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 .context-menu {
   position: absolute;
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  padding: 6px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-popover);
   cursor: default;
 }
-.context-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.context-menu button svg {
-  flex: none;
-  color: var(--color-text-muted);
-}
-.context-menu button:hover:not(:disabled),
-.context-menu button:focus-visible {
-  background: var(--color-page);
-  outline: none;
-}
-.context-menu button.danger,
-.context-menu button.danger svg {
-  color: var(--color-danger);
-}
-.context-menu button.danger:hover,
-.context-menu button.danger:focus-visible {
-  background: var(--color-danger-soft);
-}
-.context-menu button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.context-menu hr {
-  margin: 4px 6px;
-  border: 0;
-  border-top: 1px solid var(--color-line);
+.context-menu .menu-item:disabled {
+  opacity: 0.45;
 }
 /* "URL copied": a quiet note at the foot of the drawing that fades away. */
 .copy-status {
@@ -1075,13 +1086,14 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   align-items: center;
   gap: 6px;
   margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
   background: var(--color-text);
   color: var(--color-surface);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
+  box-shadow: var(--shadow-popover);
   pointer-events: none;
   opacity: 0;
   transform: translate(-50%, 4px);
@@ -1098,11 +1110,11 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 }
 .noted {
   flex: none;
-  width: 6px;
-  height: 6px;
-  margin-right: 7px;
+  width: 5px;
+  height: 5px;
+  margin-right: 6px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.85;
+  opacity: 0.8;
 }
 </style>

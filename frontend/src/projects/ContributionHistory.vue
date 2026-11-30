@@ -8,6 +8,7 @@ import type {
   UserId,
   ProposalId,
 } from "../graph/types.ts";
+import Dialog from "../reusable/ui/Dialog.vue";
 import { describeChange } from "./describe.ts";
 
 type HistoryProposal =
@@ -99,7 +100,7 @@ function confirmWithdraw() {
 
 <template>
   <section class="contribution-list">
-    <div class="filters" role="group" aria-label="Filter contributions">
+    <div class="filters segmented" role="group" aria-label="Filter contributions">
       <button
         v-for="option in filters"
         :key="option.value"
@@ -116,11 +117,11 @@ function confirmWithdraw() {
       Loading contributions…
     </p>
 
-    <p v-else-if="error" class="error" role="alert">
+    <p v-else-if="error" class="banner danger" role="alert">
       {{ error }}
     </p>
 
-    <p v-else-if="visible.length === 0" class="message">
+    <p v-else-if="visible.length === 0" class="message empty">
       No {{ filter === "ALL" ? "" : filter.toLowerCase() + " " }}contributions
       to display.
     </p>
@@ -132,7 +133,7 @@ function confirmWithdraw() {
         class="entry"
       >
         <div class="entry-header">
-          <span class="status" :class="proposal.status.toLowerCase()">
+          <span class="badge status" :class="proposal.status.toLowerCase()">
             {{ proposal.status.toLowerCase() }}
           </span>
 
@@ -174,7 +175,7 @@ function confirmWithdraw() {
         >
           <button
             type="button"
-            class="withdraw-button"
+            class="button small danger-outline"
             :disabled="busy"
             @click="askWithdraw(proposal.proposal)"
           >
@@ -184,36 +185,25 @@ function confirmWithdraw() {
       </li>
     </ul>
 
-    <div
+    <Dialog
       v-if="withdrawing !== null"
-      class="confirm-overlay"
-      @click.self="withdrawing = null"
+      title="Withdraw this proposal?"
+      @close="withdrawing = null"
     >
-      <div
-        class="confirm-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Confirm withdrawal"
-      >
-        <h3>Withdraw this proposal?</h3>
-
-        <p>
+      <div class="confirm">
+        <p class="quiet">
           This proposal will no longer be reviewed. You can submit
           a new proposal if you want to make changes.
         </p>
 
         <div class="confirm-actions">
-          <button
-            type="button"
-            class="cancel-button"
-            @click="withdrawing = null"
-          >
+          <button type="button" class="button" @click="withdrawing = null">
             Cancel
           </button>
 
           <button
             type="button"
-            class="withdraw-button"
+            class="button danger"
             :disabled="busy"
             @click="confirmWithdraw"
           >
@@ -221,82 +211,49 @@ function confirmWithdraw() {
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   </section>
 </template>
 
 <style scoped>
 .contribution-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   width: 100%;
 }
 
 .filters {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 20px;
-}
-
-.filters button {
-  padding: 8px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.filters button.active {
-  background: var(--color-text);
-  border-color: var(--color-text);
-  color: var(--color-surface);
+  align-self: flex-start;
 }
 
 .entries {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .entry {
-  padding: 16px 20px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface);
+  padding: 14px var(--space-4);
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--color-line);
 }
 
 .entry-header {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 10px;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
 .status {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--color-page);
-  font-size: var(--text-xs);
-  font-weight: 700;
   text-transform: capitalize;
-}
-
-.status.accepted {
-  color: #286f6a;
-}
-
-.status.rejected {
-  color: var(--color-danger);
-}
-
-.status.pending {
-  color: #85601a;
 }
 
 .author,
@@ -306,97 +263,59 @@ function confirmWithdraw() {
   font-size: var(--text-sm);
 }
 
+.empty {
+  padding: var(--space-8) var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
 .summary {
-  font-size: var(--text-sm);
-  line-height: 1.6;
+  font-size: var(--text-base);
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .detail {
-  margin-top: 8px;
+  margin-top: 4px;
+  font-size: var(--text-xs);
 }
 
 .feedback {
-  margin-top: 12px;
-  padding: 12px;
-  background: var(--color-page);
-  border-left: 3px solid var(--color-danger);
-  border-radius: 4px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--color-danger);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-surface-muted);
   font-size: var(--text-sm);
 }
 
 .feedback strong {
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 2px;
+  font-weight: var(--weight-semibold);
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
-.withdraw-button {
-  padding: 8px 14px;
-  border: 1px solid var(--color-danger);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--color-danger);
-  font: inherit;
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.confirm .quiet {
   font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.withdraw-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.cancel-button {
-  padding: 8px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  background: var(--color-surface);
-  font: inherit;
-  cursor: pointer;
-}
-
-.confirm-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-.confirm-dialog {
-  width: min(100%, 420px);
-  padding: 24px;
-  border-radius: 12px;
-  background: var(--color-surface);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
-}
-
-.confirm-dialog h3 {
-  margin-bottom: 12px;
-}
-
-.confirm-dialog p {
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  line-height: 1.5;
 }
 
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.error {
-  color: var(--color-danger);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 </style>

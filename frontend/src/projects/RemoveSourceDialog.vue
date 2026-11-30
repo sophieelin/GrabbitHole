@@ -61,7 +61,7 @@ const skipped = computed(() => props.sources.length - toPropose.value.length);
       </div>
       <ul v-else class="names">
         <li v-for="row in sources" :key="row.source" :class="{ skipped: alreadyProposed.has(row.source) }" :title="row.url">
-          {{ shortName(row.url, 60) }} <span v-if="alreadyProposed.has(row.source)" class="tag">already proposed</span>
+          {{ shortName(row.url, 60) }} <span v-if="alreadyProposed.has(row.source)" class="badge tag">already proposed</span>
         </li>
       </ul>
       <p v-if="consequence">{{ consequence }}</p>
@@ -85,7 +85,7 @@ const skipped = computed(() => props.sources.length - toPropose.value.length);
   gap: var(--space-3);
 }
 .name {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 .url {
@@ -105,7 +105,7 @@ const skipped = computed(() => props.sources.length - toPropose.value.length);
 .names li {
   padding: 7px 0;
   border-bottom: 1px solid var(--color-line);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 .names li.skipped {
@@ -123,7 +123,7 @@ const skipped = computed(() => props.sources.length - toPropose.value.length);
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 </style>

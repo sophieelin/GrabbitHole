@@ -3,7 +3,7 @@ import Icon from "../reusable/ui/Icon.vue";
 import Menu from "../reusable/ui/Menu.vue";
 
 /**
- * A compact dropdown for the selection toolbar: a rounded text button with a chevron that opens
+ * A compact dropdown for the selection toolbar: a small bordered text button with a chevron that opens
  * the shared Menu. Every dropdown in the toolbar uses this, so they look and behave alike. Put the
  * items inside as buttons with role="menuitem", each holding a `.icon` (an Icon, or a `.dot` in a
  * group's color) and a `.label`, with `<hr>` between sections; `.danger` marks a destructive item.
@@ -24,17 +24,17 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
 <style scoped>
 .dropdown :deep(.icon-button) {
   width: auto;
-  height: 30px;
-  padding: 0 10px 0 12px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 999px;
+  height: var(--control-sm);
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
 }
 .dropdown :deep(.icon-button:hover),
 .dropdown :deep(.icon-button[aria-expanded="true"]) {
-  border-color: var(--color-text);
-  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-muted);
 }
 .dropdown.disabled {
   opacity: 0.45;
@@ -43,9 +43,9 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 .trigger svg {
@@ -66,13 +66,14 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 12px 8px 10px;
+  min-height: 32px;
+  padding: 6px 12px 6px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   font: inherit;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 20px;
   color: var(--color-text);
   text-align: left;
@@ -81,7 +82,7 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
 }
 .dropdown :deep(.items [role="menuitem"]:hover),
 .dropdown :deep(.items [role="menuitem"]:focus-visible) {
-  background: var(--color-page);
+  background: var(--color-surface-muted);
   outline: none;
 }
 .dropdown :deep(.items [role="menuitem"].danger) {
@@ -107,8 +108,8 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
   margin: 0;
 }
 .dropdown :deep(.items .dot) {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 .dropdown :deep(.items .label) {
@@ -117,7 +118,7 @@ defineProps<{ text: string; label: string; disabled?: boolean }>();
   text-overflow: ellipsis;
 }
 .dropdown :deep(.items hr) {
-  margin: 4px 6px;
+  margin: 4px 0;
   border: 0;
   border-top: 1px solid var(--color-line);
 }

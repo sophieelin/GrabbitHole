@@ -35,7 +35,7 @@ const oneGroup = computed(() => props.groups.length === 1);
       <p class="quiet">{{ total === 1 ? "This source" : "These sources" }} will remain in the research graph.</p>
       <div class="actions">
         <button type="button" class="button outline" @click="emit('close')">Cancel</button>
-        <button type="button" class="button primary" :disabled="busy" @click="emit('confirm')">
+        <button type="button" class="button danger" :disabled="busy" @click="emit('confirm')">
           {{ oneGroup ? "Remove from group" : "Remove from groups" }}
         </button>
       </div>
@@ -61,12 +61,12 @@ li {
 }
 .dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 .name {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
 .count {
@@ -80,7 +80,7 @@ li {
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 </style>

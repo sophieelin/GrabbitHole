@@ -65,10 +65,10 @@ const remove = ({ user, username: who }: Member) =>
       <ul>
         <li v-for="member in members" :key="member.user">
           <span class="who">{{ member.username }}</span>
-          <span class="role">{{ roleOf(member.user) }}</span>
+          <span class="badge role">{{ roleOf(member.user) }}</span>
           <span v-if="isOwner && member.user !== owner" class="actions">
-            <button v-if="reviewers.includes(member.user)" type="button" class="text-button" :disabled="busy" @click="revoke(member)">Stop reviewing</button>
-            <button v-else type="button" class="text-button" :disabled="busy" @click="grant(member)">Make reviewer</button>
+            <button v-if="reviewers.includes(member.user)" type="button" class="text-button muted" :disabled="busy" @click="revoke(member)">Stop reviewing</button>
+            <button v-else type="button" class="text-button muted" :disabled="busy" @click="grant(member)">Make reviewer</button>
             <button type="button" class="text-button danger" :disabled="busy" @click="remove(member)">Remove</button>
           </span>
         </li>
@@ -101,21 +101,21 @@ ul {
 }
 li {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 0;
   border-bottom: 1px solid var(--color-line);
 }
+li:first-child {
+  border-top: 1px solid var(--color-line);
+}
 .who {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
 }
-.role {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
+.role:empty {
+  display: none;
 }
 .actions {
   margin-left: auto;
@@ -125,11 +125,6 @@ li {
 .text-button {
   font-size: var(--text-sm);
   font-weight: 400;
-  color: var(--color-text);
-  text-decoration: underline;
-}
-.text-button.danger {
-  color: var(--color-danger);
 }
 .invite {
   display: flex;
@@ -140,7 +135,7 @@ li {
   flex: 1;
 }
 .invite .button {
-  min-height: 44px;
+  min-height: 36px;
 }
 .quiet {
   font-size: var(--text-sm);

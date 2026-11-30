@@ -4,7 +4,8 @@ import { api } from "../api/client.ts";
 import { useSession } from "./session.ts";
 
 const { enter, error } = useSession();
-const creating = ref(false);
+/** Whether the form creates an account instead of signing in; the screen around it shows a matching heading. */
+const creating = defineModel<boolean>("creating", { default: false });
 const username = ref("");
 const password = ref("");
 const working = ref(false);
@@ -62,7 +63,7 @@ function switchMode() {
       />
       <span v-if="creating" class="hint">8 to 128 characters</span>
     </label>
-    <button type="submit" class="button outline large" :disabled="working">{{ words.action }}</button>
+    <button type="submit" class="button primary large" :disabled="working">{{ words.action }}</button>
     <p class="switch">
       {{ words.other }} <button type="button" class="text-button" @click="switchMode">{{ words.switchTo }}</button>
     </p>
@@ -73,9 +74,16 @@ function switchMode() {
 .password-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
+}
+.field input {
+  min-height: var(--control-lg);
+}
+.password-form > .button {
+  margin-top: var(--space-1);
 }
 .switch {
+  font-size: var(--text-sm);
   text-align: center;
   color: var(--color-text-muted);
 }

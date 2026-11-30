@@ -148,8 +148,8 @@ function submitNote() {
 <template>
   <aside class="panel" aria-label="Selected source">
     <header>
-      <p class="eyebrow">Source</p>
-      <button type="button" class="text-button close" @click="emit('close')">Close</button>
+      <p class="section-label">Source</p>
+      <button type="button" class="icon-button close" aria-label="Close" title="Close" @click="emit('close')"><Icon name="close" :size="16" /></button>
     </header>
     <h2>{{ label.page || label.site }}</h2>
     <div class="address">
@@ -169,7 +169,7 @@ function submitNote() {
         <Icon :name="copyResult === 'copied' ? 'check' : 'copy'" :size="16" />
       </button>
     </div>
-    <button type="button" class="button outline other" @click="emit('switchView')">
+    <button type="button" class="button small other" @click="emit('switchView')">
       {{ mode === "group" ? "See how we got here" : "See it in its group" }}
     </button>
 
@@ -177,7 +177,7 @@ function submitNote() {
       <h3>Group</h3>
       <form v-if="naming" class="grouping" @submit.prevent="makeGroup">
         <input v-model="groupName" type="text" maxlength="40" placeholder="Group name" aria-label="New group name" />
-        <button type="submit" class="button outline" :disabled="busy || groupName.trim() === ''">Add</button>
+        <button type="submit" class="button small" :disabled="busy || groupName.trim() === ''">Add</button>
         <button type="button" class="text-button small" @click="naming = false">Cancel</button>
       </form>
       <div v-else class="grouping">
@@ -207,7 +207,7 @@ function submitNote() {
 
         <button
           type="submit"
-          class="button outline"
+          class="button small"
           :disabled="busy || editDraft.trim() === '' || editDraft.trim() === note.text"
         >
           Propose edit
@@ -254,7 +254,7 @@ function submitNote() {
 
       <form class="add" @submit.prevent="submitNote">
         <textarea v-model="draft" rows="3" maxlength="2000" placeholder="Why does this source matter?" aria-label="New note"></textarea>
-        <button type="submit" class="button outline" :disabled="busy || draft.trim() === ''">Propose note</button>
+        <button type="submit" class="button small" :disabled="busy || draft.trim() === ''">Propose note</button>
       </form>
     </section>
 
@@ -280,7 +280,7 @@ function submitNote() {
 
       <button
         type="submit"
-        class="button outline"
+        class="button small"
         :disabled="
           busy ||
           editDraft.trim() === '' ||
@@ -341,7 +341,7 @@ function submitNote() {
 
             <button
               type="button"
-              class="text-button small danger"
+              class="text-button small danger-link"
               :disabled="busy"
               @click="emit('proposeConnectionRemoval', row.connection.connection)"
             >
@@ -364,7 +364,7 @@ function submitNote() {
 
             <button
               type="submit"
-              class="button outline"
+              class="button small"
               :disabled="busy || connectionDraft.trim() === ''"
             >
               Propose note
@@ -404,7 +404,7 @@ function submitNote() {
 
       <button
         type="submit"
-        class="button outline"
+        class="button small"
         :disabled="
           busy ||
           editDraft.trim() === '' ||
@@ -464,7 +464,7 @@ function submitNote() {
 
             <button
               type="button"
-              class="text-button small danger"
+              class="text-button small danger-link"
               :disabled="busy"
               @click="emit('proposeConnectionRemoval', row.connection.connection)"
             >
@@ -487,7 +487,7 @@ function submitNote() {
 
             <button
               type="submit"
-              class="button outline"
+              class="button small"
               :disabled="busy || connectionDraft.trim() === ''"
             >
               Propose note
@@ -510,7 +510,7 @@ function submitNote() {
       <p>{{ source.contributors.map(({ username }) => username).join(", ") }}</p>
     </section>
 
-    <button type="button" class="text-button remove" :disabled="busy" @click="emit('proposeRemoval')">Propose removing this source</button>
+    <button type="button" class="text-button danger remove" :disabled="busy" @click="emit('proposeRemoval')">Propose removing this source</button>
   </aside>
 </template>
 
@@ -521,7 +521,7 @@ function submitNote() {
   gap: var(--space-4);
   width: 340px;
   flex: none;
-  padding: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-5);
   border-left: 1px solid var(--color-border);
   background: var(--color-surface);
   overflow-y: auto;
@@ -529,19 +529,22 @@ function submitNote() {
 header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  margin-bottom: calc(-1 * var(--space-3));
 }
-.eyebrow,
+.close {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: -6px;
+}
 h3 {
   font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: var(--weight-semibold);
   color: var(--color-text-muted);
 }
 h2 {
-  font-family: var(--font-title);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 /* The address, up to two lines and then cut short, with the copy button beside it. */
@@ -550,6 +553,7 @@ h2 {
   align-items: flex-start;
   gap: var(--space-2);
   min-width: 0;
+  margin-top: calc(-1 * var(--space-2));
 }
 .url {
   display: flex;
@@ -557,10 +561,11 @@ h2 {
   gap: 6px;
   flex: 1;
   min-width: 0;
-  padding-top: 7px;
+  padding-top: 6px;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: 11.5px;
   color: var(--color-text-muted);
+  text-decoration: none;
 }
 .url-text {
   display: -webkit-box;
@@ -571,7 +576,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 a.url:hover .url-text {
-  color: var(--color-text);
+  color: var(--color-accent-strong);
   text-decoration: underline;
 }
 .open {
@@ -580,22 +585,14 @@ a.url:hover .url-text {
   margin-top: 1px;
 }
 .copy {
-  width: 32px;
-  height: 32px;
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .copy.copied {
   color: var(--color-accepted);
 }
 .copy.failed {
   color: var(--color-danger);
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }
 section {
   display: flex;
@@ -611,33 +608,50 @@ ul {
   flex-direction: column;
   gap: var(--space-3);
 }
+.notes > li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .note {
-  font-family: var(--font-title);
-  font-style: italic;
-  font-size: var(--text-lg);
-  line-height: 1.35;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: var(--text-base);
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .by {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
-.text-button {
-  color: var(--color-text);
-  text-align: left;
+.by > span:first-child {
+  margin-right: auto;
 }
-.text-button.small,
-.close {
+.text-button.small {
   font-size: var(--text-xs);
   font-weight: 400;
   color: var(--color-text-muted);
-  text-decoration: underline;
+}
+.text-button.small:hover:not(:disabled) {
+  color: var(--color-text);
+}
+.text-button.small.danger-link {
+  color: var(--color-danger);
+}
+.text-button.small.danger-link:hover:not(:disabled) {
+  color: var(--color-danger-strong);
 }
 .link {
+  color: var(--color-text);
   overflow-wrap: anywhere;
+}
+.link:hover:not(:disabled) {
+  color: var(--color-accent-strong);
 }
 .grouping {
   display: flex;
@@ -648,27 +662,34 @@ ul {
 .grouping input {
   flex: 1;
   min-width: 0;
-  height: 36px;
-  padding: 0 10px;
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  height: var(--control-md);
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
-  font: inherit;
-  color: inherit;
+  font-size: var(--text-sm);
+}
+.grouping select:hover,
+.grouping input:hover {
+  border-color: var(--color-border-strong);
+}
+.grouping select:focus,
+.grouping input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
 }
 .grouping .button {
-  min-height: 36px;
+  min-height: var(--control-md);
 }
 .dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 .other {
   align-self: flex-start;
-  min-height: 34px;
-  font-size: var(--text-sm);
 }
 .add {
   display: flex;
@@ -676,61 +697,57 @@ ul {
   align-items: flex-start;
   gap: var(--space-2);
 }
+.add .text-button.small {
+  align-self: flex-start;
+}
 textarea {
   width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid var(--color-border);
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  font: inherit;
-  color: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.5;
   resize: vertical;
+}
+textarea::placeholder {
+  color: var(--color-text-subtle);
+}
+textarea:hover {
+  border-color: var(--color-border-strong);
 }
 textarea:focus {
   outline: none;
-  border-color: var(--color-text);
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
 }
 .remove {
   margin-top: auto;
   padding-top: var(--space-4);
   font-size: var(--text-sm);
   font-weight: 400;
-  color: var(--color-danger);
 }
 .connection-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  margin-top: 8px;
+  gap: 6px 14px;
+  margin-top: 6px;
 }
-
-.connection-tools .danger {
-  color: var(--color-danger);
-}
-
-
 .connection-note {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
-
 .connection-note-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 4px 12px;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
-
-.connection-note-meta .text-button {
-  font-size: var(--text-xs);
-}
-
-
 @media (max-width: 800px) {
   .panel {
     width: 100%;

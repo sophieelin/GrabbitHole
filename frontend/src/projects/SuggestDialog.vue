@@ -51,11 +51,11 @@ const apply = () => emit("apply", (suggestions.value ?? []).filter((_, index) =>
       </template>
       <p v-if="refusal" class="refusal" role="alert">{{ refusal }}</p>
       <div class="actions">
+        <button type="button" class="button ghost" @click="emit('close')">{{ suggestions?.length ? "Cancel" : "Close" }}</button>
         <button v-if="failed" type="button" class="button outline" @click="ask">Try again</button>
         <button v-if="suggestions?.length" type="button" class="button primary" :disabled="applying || !kept.some(Boolean)" @click="apply">
           {{ applying ? "Applying…" : "Apply" }}
         </button>
-        <button type="button" class="text-button" @click="emit('close')">{{ suggestions?.length ? "Cancel" : "Close" }}</button>
       </div>
     </div>
   </Dialog>
@@ -88,7 +88,10 @@ label {
   cursor: pointer;
 }
 .group {
-  font-weight: 700;
+  font-weight: var(--weight-semibold);
+}
+input[type="checkbox"] {
+  accent-color: var(--color-accent);
 }
 .kind {
   font-size: var(--text-xs);
@@ -103,13 +106,8 @@ label {
 }
 .actions {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
-  gap: var(--space-4);
-}
-.text-button {
-  font-size: var(--text-sm);
-  font-weight: 400;
-  color: var(--color-text-muted);
-  text-decoration: underline;
+  gap: var(--space-2);
 }
 </style>

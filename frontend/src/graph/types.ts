@@ -18,10 +18,16 @@ export type PendingProposal = Wire["/projects/contributions/pending"]["output"][
 export type Invitation = Wire["/invitations/mine"]["output"]["invitations"][number];
 export type Group = Wire["/projects/groups"]["output"]["groups"][number];
 export type GroupId = Group["group"];
-/** A group as the page draws it: its name, its color from the color study, and how many sources are in it. */
+/**
+ * A group as the page draws it: its name, its colors from `groupColors.ts` (`color` for borders and
+ * dots, `tint` for a light fill, `ink` for text written in the group's color), and how many sources
+ * are in it.
+ */
 export interface GroupStyle {
   group: GroupId;
   name: string;
   color: string;
+  tint: string;
+  ink: string;
   count: number;
 }

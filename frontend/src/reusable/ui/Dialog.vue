@@ -37,9 +37,9 @@ onMounted(() => dialog.value?.showModal());
 
 <style scoped>
 dialog {
-  width: min(480px, calc(100vw - 32px));
+  width: min(460px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
-  margin: 12vh auto auto;
+  margin: 14vh auto auto;
   padding: 0;
   border: 0;
   border-radius: var(--radius-xl);
@@ -48,13 +48,13 @@ dialog {
   box-shadow: var(--shadow-dialog);
 }
 dialog::backdrop {
-  background: rgba(30, 31, 43, 0.42);
+  background: rgba(36, 36, 56, 0.32);
 }
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-6);
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6) var(--space-6);
 }
 header {
   display: flex;
@@ -64,19 +64,19 @@ header {
 .titles {
   flex: 1;
   min-width: 0;
+  padding-top: 3px;
 }
 h2 {
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 .subtitle {
   margin-top: 2px;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 .close {
-  width: 40px;
-  height: 40px;
-  background: var(--color-page);
+  margin: -2px -8px 0 0;
 }
 
 dialog.dark {

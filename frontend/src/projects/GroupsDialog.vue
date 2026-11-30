@@ -39,7 +39,7 @@ function rename(group: GroupStyle, event: Event) {
           <span class="dot" :style="{ background: group.color }"></span>
           <input :value="group.name" type="text" maxlength="40" :aria-label="`Name of ${group.name}`" @change="rename(group, $event)" @keydown.enter="($event.target as HTMLInputElement).blur()" />
           <span class="count">{{ group.count }} {{ group.count === 1 ? "source" : "sources" }}</span>
-          <button type="button" class="text-button" :disabled="busy" @click="emit('remove', group.group)">Delete</button>
+          <button type="button" class="text-button danger" :disabled="busy" @click="emit('remove', group.group)">Delete</button>
         </li>
       </ul>
       <p v-if="assigning" class="quiet">
@@ -71,29 +71,36 @@ li {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-2) 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--color-line);
+}
+li:first-child {
+  border-top: 1px solid var(--color-line);
 }
 .dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 li input {
   flex: 1;
   min-width: 0;
-  height: 34px;
-  padding: 0 8px;
-  border: 1.5px solid transparent;
-  border-radius: 8px;
+  height: var(--control-md);
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: none;
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }
-li input:hover,
+li input:hover {
+  border-color: var(--color-border);
+}
 li input:focus {
   outline: none;
-  border-color: var(--color-border);
+  border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
   background: var(--color-surface);
 }
 .count {
@@ -104,8 +111,6 @@ li input:focus {
 .text-button {
   font-size: var(--text-sm);
   font-weight: 400;
-  color: var(--color-danger);
-  text-decoration: underline;
 }
 .add {
   display: flex;
@@ -116,7 +121,7 @@ li input:focus {
   flex: 1;
 }
 .add .button {
-  min-height: 44px;
+  min-height: 36px;
 }
 .quiet {
   font-size: var(--text-sm);

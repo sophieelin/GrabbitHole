@@ -4,53 +4,70 @@
     <meta charset="utf-8" />
     <title>GrabbitHole</title>
     <style>
-      /* Colors and type follow the app: paper and ink, one rust button, Times for titles, monospace for URLs. */
-      :root { --paper: #f5efe3; --card: #fffdf8; --ink: #1e2833; --grey: #5b6470; --line: #e2dacb; --border: #d9cfbd; --rust: #a6482a; }
+      /* Colors and type follow the app: a cool neutral base, one violet accent for the main action, Inter, monospace for URLs. */
+      @font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/inter-latin-wght.woff2) format("woff2-variations"); }
+      :root { --page: #f7f8fa; --card: #ffffff; --ink: #242438; --grey: #67697a; --subtle: #8b8d9c; --line: #eceef2; --border: #e0e2e9; --border-strong: #c9ccd6; --accent: #5549cd; --accent-strong: #473bb5; --accent-soft: #eeecfa; --danger: #c2413b; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      body { margin: 0; padding: 16px; min-width: 260px; background: var(--paper); color: var(--ink); font: 13px/1.45 Helvetica, Arial, sans-serif; }
-      h1 { margin: 0 0 12px; font: 700 20px "Times New Roman", Times, serif; }
-      h3 { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--grey); }
+      body { margin: 0; padding: 16px; min-width: 260px; background: var(--page); color: var(--ink); font: 13px/1.45 "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      h1 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+      h1 svg { flex: none; color: var(--accent); }
+      h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--grey); }
       section, .block { padding: 14px 0; border-top: 1px solid var(--border); }
-      label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; }
-      input, select { width: 100%; height: 34px; margin-bottom: 8px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
-      input:focus, select:focus { outline: none; border-color: var(--ink); }
-      button { height: 34px; padding: 0 14px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-      button:hover:not(:disabled) { border-color: var(--ink); }
+      label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 500; }
+      input, select { width: 100%; height: 32px; margin-bottom: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+      input::placeholder { color: var(--subtle); }
+      input:hover, select:hover { border-color: var(--border-strong); }
+      input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(85, 73, 205, 0.22); }
+      button { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; }
+      button:hover:not(:disabled) { border-color: var(--border-strong); background: #f3f4f7; }
+      button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       button:disabled { opacity: 0.5; cursor: default; }
-      #start { width: 100%; height: 40px; border-color: var(--rust); background: var(--rust); color: #fff; }
+      #start { width: 100%; height: 36px; border-color: var(--accent); background: var(--accent); color: #fff; }
+      #start:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); }
       #stop { border-color: var(--ink); background: var(--ink); color: #fff; }
+      #stop:hover:not(:disabled) { border-color: #34344d; background: #34344d; }
       .row { display: flex; gap: 8px; }
       .row > * { flex: 1; }
-      #session { margin-top: 10px; font-weight: 600; }
+      #session { margin-top: 10px; font-weight: 500; }
       #status, #addStatus { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
       #pages { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: page; max-height: 300px; overflow-y: auto; }
-      #pages li { counter-increment: page; position: relative; padding: 6px 26px 6px 26px; border-top: 1px solid var(--line); font: 11.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
-      #pages li::before { content: counter(page); position: absolute; left: 0; width: 18px; text-align: right; color: var(--grey); }
-      #pages li.titled { font: 13px/1.35 "Times New Roman", Times, serif; }
-      #pages .url { display: block; max-height: 0; opacity: 0; overflow: hidden; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--grey); transition: max-height 160ms ease 0.5s, opacity 160ms ease 0.5s, margin-top 160ms ease 0.5s; }
+      #pages li { counter-increment: page; position: relative; padding: 6px 26px 6px 26px; border-top: 1px solid var(--line); font: 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
+      #pages li::before { content: counter(page); position: absolute; left: 0; width: 18px; text-align: right; color: var(--subtle); font: 11px/1.6 var(--mono); }
+      #pages li.titled { font: 13px/1.4 "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif; }
+      #pages .url { display: block; max-height: 0; opacity: 0; overflow: hidden; font: 11px/1.4 var(--mono); color: var(--grey); transition: max-height 160ms ease 0.5s, opacity 160ms ease 0.5s, margin-top 160ms ease 0.5s; }
       /* Opens after three quarters of a second of hovering, and closes half a second after the pointer leaves. */
       #pages li.titled:hover .url { max-height: 4.5em; opacity: 1; margin-top: 2px; transition-delay: 0.75s; }
       /* Only the URL's own words take the pointer and the click, not the rest of the line. */
       #pages .link { cursor: pointer; }
-      #pages .link:hover { color: var(--ink); text-decoration: underline; }
-      #pages .hint { margin-left: 6px; font: italic 11.5px "Times New Roman", Times, serif; opacity: 0; transition: opacity 200ms ease; }
+      #pages .link:hover { color: var(--accent-strong); text-decoration: underline; }
+      #pages .hint { margin-left: 6px; font: 11.5px "Inter Variable", Inter, system-ui, sans-serif; color: var(--subtle); opacity: 0; transition: opacity 200ms ease; }
       #pages li.titled:hover .hint { opacity: 1; transition-delay: 5s; }
       @media (prefers-reduced-motion: reduce) { #pages .url, #pages .hint { transition: none; } }
       /* Shown when the pointer is anywhere on the page's row. */
-      #pages .remove { position: absolute; top: 4px; right: 0; width: 22px; height: 22px; padding: 0; border: none; border-radius: 50%; background: transparent; color: var(--grey); font: 16px/22px Helvetica, Arial, sans-serif; opacity: 0; transition: opacity 120ms ease; }
+      #pages .remove { position: absolute; top: 4px; right: 0; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--grey); font: 16px/22px system-ui, sans-serif; opacity: 0; transition: opacity 120ms ease; }
       #pages li:hover .remove, #pages .remove:focus-visible { opacity: 1; }
-      #pages .remove:hover:not(:disabled) { background: var(--line); color: var(--rust); }
-      #pages .seen { display: block; margin-top: 1px; font: italic 12px "Times New Roman", Times, serif; color: var(--rust); }
-      #pages .from { display: block; margin-top: 1px; font: italic 12px "Times New Roman", Times, serif; color: var(--grey); }
+      #pages .remove:hover:not(:disabled) { background: #fbeceb; color: var(--danger); }
+      #pages .seen { display: block; margin-top: 1px; font-size: 12px; color: var(--accent-strong); }
+      #pages .from { display: block; margin-top: 1px; font-size: 12px; color: var(--grey); }
       #existing { margin-top: 14px; }
       details { padding-top: 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--grey); }
       summary { cursor: pointer; }
+      summary:hover { color: var(--ink); }
       details label { margin-top: 10px; color: var(--ink); }
     </style>
   </head>
   <body>
-    <h1>GrabbitHole</h1>
+    <h1>
+      <!-- The Branch, the same mark as frontend/src/reusable/ui/Logo.vue. -->
+      <svg width="17" height="22" viewBox="280 135 310 400" fill="none" stroke="currentColor" stroke-width="29" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M422 348C372 298 308 248 306 196C304 166 324 150 346 151C376 152 398 186 413 222C425 252 431 280 430 348" />
+        <path d="M428 276C442 226 470 178 500 160C528 144 562 152 566 188C570 228 520 286 438 344" />
+        <path d="M420 348V452M432 350L512 392" />
+        <circle cx="420" cy="480" r="36" fill="currentColor" stroke="none" /><circle cx="540" cy="410" r="33" fill="currentColor" stroke="none" />
+      </svg>
+      GrabbitHole
+    </h1>
     <div class="block">
       <button id="start">Start session</button>
       <div class="row">

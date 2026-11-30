@@ -38,7 +38,7 @@ const emit = defineEmits<{ confirm: []; close: [] }>();
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 </style>

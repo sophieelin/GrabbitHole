@@ -4,6 +4,7 @@ import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import GraphCanvas from "../graph/GraphCanvas.vue";
 import SourceSearch from "../graph/SourceSearch.vue";
+import { groupColor } from "../graph/groupColors.ts";
 import { titleOf } from "../graph/labels.ts";
 import { copySourceUrls } from "../graph/sourceActions.ts";
 import ContributionHistory from "./ContributionHistory.vue";
@@ -21,6 +22,7 @@ import type {
   UserId,
 } from "../graph/types.ts";
 import { useSession } from "../reusable/session.ts";
+import Dialog from "../reusable/ui/Dialog.vue";
 import Icon from "../reusable/ui/Icon.vue";
 import { describeChange } from "./describe.ts";
 import DeleteGroupDialog from "./DeleteGroupDialog.vue";
@@ -113,13 +115,12 @@ const historyLoading = ref(false);
 const historyError = ref("");
 
 
-/** Topic colors from the color study, given to groups in the order they were made. */
-const TOPIC_COLORS = ["#3e6a9a", "#286f6a", "#7b4f86", "#85601a", "#a84c6e"];
+/** Group colors from `groupColors.ts`, given to groups in the order they were made. */
 const groupStyles = computed<GroupStyle[]>(() =>
   groups.value.map(({ group, name, sources }, index) => ({
     group,
     name,
-    color: TOPIC_COLORS[index % TOPIC_COLORS.length]!,
+    ...groupColor(index),
     count: sources.length,
   })),
 );
@@ -820,14 +821,12 @@ if (failures.length > 0) {
 <template>
   <section class="page">
     <header class="heading">
-      <div>
-        
-<a class="back" href="#/">← All projects</a>
+      <div class="title-block">
+        <a class="back" href="#/"><Icon name="chevron" :size="14" />All projects</a>
+        <div class="project-title-row">
+          <h1>{{ graph?.name ?? "Project" }}</h1>
 
-<div class="project-title-row">
-  <h1>{{ graph?.name ?? "Project" }}</h1>
-
-  <nav class="project-tabs" aria-label="Project sections">
+  <nav class="project-tabs segmented" aria-label="Project sections">
     <button
       type="button"
       :class="{ active: projectView === 'graph' }"
@@ -857,15 +856,15 @@ if (failures.length > 0) {
           {{ graph.sources.length }} {{ graph.sources.length === 1 ? "source" : "sources" }} ·
           {{ graph.connections.length }} {{ graph.connections.length === 1 ? "connection" : "connections" }}
         </p>
-        <button v-if="canSuggest && ungrouped > 0" type="button" class="button outline" @click="((groupRefusal = ''), (showSuggest = true))">Suggest groups</button>
-        <button type="button" class="button outline" @click="showGroups = true">Groups · {{ groups.length }}</button>
-        <button v-if="people" type="button" class="button outline" @click="showPeople = true">
-          People · {{ people.members.length }}
+        <button v-if="canSuggest && ungrouped > 0" type="button" class="button small" @click="((groupRefusal = ''), (showSuggest = true))">Suggest groups</button>
+        <button type="button" class="button small" @click="showGroups = true">Groups<span class="tool-count">{{ groups.length }}</span></button>
+        <button v-if="people" type="button" class="button small" @click="showPeople = true">
+          People<span class="tool-count">{{ people.members.length }}</span>
         </button>
       </div>
     </header>
 
-    <p v-if="loadRefusal" class="refusal" role="alert">{{ loadRefusal }}</p>
+    <p v-if="loadRefusal" class="banner danger" role="alert">{{ loadRefusal }}</p>
     <p v-else-if="graph === null" class="quiet">Loading the graph…</p>
 
     <div v-else-if="projectView === 'graph'" class="frame">
@@ -895,8 +894,8 @@ if (failures.length > 0) {
           <SourceSearch v-if="!selecting" :sources="graph.sources" :group-of="groupOf" @choose="focusSearched" />
           <div v-if="selecting" class="selection" role="toolbar" aria-label="Selected sources">
             <span class="count" aria-live="polite">{{ picked.size }} selected</span>
-            <button type="button" class="link" :disabled="picked.size === graph.sources.length" @click="pickAll">Select all</button>
-            <button type="button" class="link" :disabled="picked.size === 0" @click="clearPicks">Clear</button>
+            <button type="button" class="button ghost small" :disabled="picked.size === graph.sources.length" @click="pickAll">Select all</button>
+            <button type="button" class="button ghost small" :disabled="picked.size === 0" @click="clearPicks">Clear</button>
             <template v-if="picked.size > 0">
               <span class="divider" aria-hidden="true"></span>
               <ToolbarDropdown text="Assign to group" label="Assign the selected sources to a group" :disabled="busy">
@@ -921,7 +920,7 @@ if (failures.length > 0) {
             
             <button
               type="button"
-              class="connection-trigger"
+              class="button small connection-trigger"
               :disabled="pickedSources.length !== 2 || busy"
               title="Select exactly two sources to propose a connection"
               @click="askConnection"
@@ -930,13 +929,13 @@ if (failures.length > 0) {
             </button>
 
 
-              <button type="button" class="copy" title="Copy URLs" aria-label="Copy URLs" @click="copyPicked"><Icon name="copy" :size="16" /></button>
+              <button type="button" class="icon-button copy" title="Copy URLs" aria-label="Copy URLs" @click="copyPicked"><Icon name="copy" :size="16" /></button>
             </template>
             <span class="divider" aria-hidden="true"></span>
-            <button type="button" class="done" @click="stopSelecting">Done</button>
+            <button type="button" class="button primary small done" @click="stopSelecting">Done</button>
           </div>
           <p v-if="selecting && selectionStatus" class="selection-status" :class="{ failed: selectionStatus.failed }" role="status">{{ selectionStatus.text }}</p>
-          <div class="views" role="group" aria-label="View">
+          <div class="views segmented" role="group" aria-label="View">
             <button type="button" :class="{ on: mode === 'group' }" :aria-pressed="mode === 'group'" @click="mode = 'group'">By group</button>
             <button type="button" :class="{ on: mode === 'path' }" :aria-pressed="mode === 'path'" @click="mode = 'path'">By path</button>
           </div>
@@ -965,7 +964,7 @@ if (failures.length > 0) {
             <span><i class="line"></i>Led to</span>
             <span v-if="noted"><i class="dot"></i>Has a note</span>
             <template v-if="mode === 'path'">
-              <span v-for="row in groupStyles" :key="row.group" class="topic" :style="{ color: row.color }"><i class="dot"></i>{{ row.name }}</span>
+              <span v-for="row in groupStyles" :key="row.group" class="topic" :style="{ color: row.ink }"><i class="dot" :style="{ background: row.color }"></i>{{ row.name }}</span>
             </template>
             <span v-else-if="groupStyles.length && selected === null">Click a source to see its links to other groups</span>
           </p>
@@ -995,34 +994,34 @@ if (failures.length > 0) {
       
 <p
   v-if="groupRefusal && !showGroups && !showSuggest && renamingGroup === null"
-  class="refusal bar"
+  class="bar failed"
   role="alert"
 >
   {{ groupRefusal }}
 </p>
 
 
-<div v-else-if="refusal" class="refusal bar" role="alert">
+<div v-else-if="refusal" class="bar failed" role="alert">
   <span>{{ refusal }}</span>
 
   <button
     type="button"
-    class="dismiss-message"
+    class="icon-button dismiss-message"
     aria-label="Dismiss error"
     @click="refusal = ''"
   >
-    ×
+    <Icon name="close" :size="14" />
   </button>
 </div>
 
 
-<div v-else-if="notice" class="notice bar" role="status">
+<div v-else-if="notice" class="bar" role="status">
   <span>{{ notice }}</span>
 
   <button
     v-if="notice.startsWith('Proposal submitted')"
     type="button"
-    class="contribution-link"
+    class="text-button contribution-link"
     @click="
       projectView = 'contributions';
       contributionSection = 'mine';
@@ -1038,7 +1037,7 @@ if (failures.length > 0) {
 <!-- Dedicated Contributions view -->
 
 <div v-else class="contributions-page">
-  <nav class="contribution-tabs" aria-label="Contribution sections">
+  <nav class="contribution-tabs tabs" aria-label="Contribution sections">
     <button
       type="button"
       :class="{ active: contributionSection === 'mine' }"
@@ -1059,11 +1058,11 @@ if (failures.length > 0) {
     </button>
   </nav>
 
-  <p v-if="refusal" class="refusal" role="alert">
+  <p v-if="refusal" class="banner danger" role="alert">
     {{ refusal }}
   </p>
 
-  <p v-else-if="notice" class="notice" role="status">
+  <p v-else-if="notice" class="banner" role="status">
     {{ notice }}
   </p>
 
@@ -1087,7 +1086,7 @@ if (failures.length > 0) {
   </template>
 
   <template v-else>
-    <div class="review-tabs" role="group" aria-label="Review sections">
+    <div class="review-tabs segmented" role="group" aria-label="Review sections">
       <button
         type="button"
         :class="{ active: reviewSection === 'pending' }"
@@ -1095,7 +1094,7 @@ if (failures.length > 0) {
         @click="reviewSection = 'pending'"
       >
         Pending review
-        <span v-if="proposals.length" class="review-count">
+        <span v-if="proposals.length" class="count-badge">
           {{ proposals.length }}
         </span>
       </button>
@@ -1211,73 +1210,42 @@ if (failures.length > 0) {
     />
   </section>
 
-<div
+<Dialog
   v-if="connecting"
-  class="connection-overlay"
-  role="presentation"
-  @click.self="cancelConnection"
+  title="Propose connection"
+  subtitle="Choose which source leads to the other."
+  @close="cancelConnection"
 >
-  <section
-    class="connection-dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="connection-title"
-  >
-    <h2 id="connection-title">Propose connection</h2>
+  <div class="connection-form">
+    <label class="field">
+      From
+      <select v-model="connectionFrom">
+        <option v-for="row in pickedSources" :key="row.source" :value="row.source">{{ titleOf(row.url) }}</option>
+      </select>
+    </label>
 
-    <p>Choose which source leads to the other.</p>
+    <label class="field">
+      To
+      <select v-model="connectionTo">
+        <option v-for="row in pickedSources" :key="row.source" :value="row.source">{{ titleOf(row.url) }}</option>
+      </select>
+    </label>
 
-    <label for="connection-from">From</label>
-    <select id="connection-from" v-model="connectionFrom">
-      <option
-        v-for="row in pickedSources"
-        :key="row.source"
-        :value="row.source"
-      >
-        {{ titleOf(row.url) }}
-      </option>
-    </select>
+    <p class="quiet">The connection will appear after a reviewer approves it.</p>
 
-    <label for="connection-to">To</label>
-    <select id="connection-to" v-model="connectionTo">
-      <option
-        v-for="row in pickedSources"
-        :key="row.source"
-        :value="row.source"
-      >
-        {{ titleOf(row.url) }}
-      </option>
-    </select>
-
-    <p class="quiet">
-      The connection will appear after a reviewer approves it.
-    </p>
-
-    <div class="connection-actions">
+    <div class="actions">
+      <button type="button" class="button" @click="cancelConnection">Cancel</button>
       <button
         type="button"
-        class="button outline"
-        @click="cancelConnection"
-      >
-        Cancel
-      </button>
-
-      <button
-        type="button"
-        class="button"
-        :disabled="
-          busy ||
-          connectionFrom === null ||
-          connectionTo === null ||
-          connectionFrom === connectionTo
-        "
+        class="button primary"
+        :disabled="busy || connectionFrom === null || connectionTo === null || connectionFrom === connectionTo"
         @click="confirmConnection"
       >
         Submit proposal
       </button>
     </div>
-  </section>
-</div>
+  </div>
+</Dialog>
 
 </template>
 
@@ -1285,48 +1253,65 @@ if (failures.length > 0) {
 
 <style scoped>
 .page {
-  max-width: 1168px;
+  max-width: 1232px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  height: calc(100vh - 110px);
+  gap: var(--space-4);
+  height: calc(100vh - 52px - var(--space-6) - var(--space-6));
   min-height: 480px;
 }
 .heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-4);
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+}
+.title-block {
+  min-width: 0;
 }
 .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -3px;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   text-decoration: none;
 }
+.back svg {
+  rotate: 90deg;
+}
 .back:hover {
-  text-decoration: underline;
+  color: var(--color-text);
+}
+.project-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: 6px;
 }
 h1 {
-  font-size: 2.25rem;
   overflow-wrap: anywhere;
 }
 .tools {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-2);
 }
-.tools .button {
-  min-height: 34px;
-  font-size: var(--text-sm);
+.tool-count {
+  margin-left: 2px;
+  color: var(--color-text-subtle);
+  font-variant-numeric: tabular-nums;
 }
 .counts {
-  font-family: var(--font-mono);
+  margin-right: var(--space-2);
   font-size: var(--text-xs);
   color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 .quiet {
   color: var(--color-text-muted);
@@ -1337,7 +1322,9 @@ h1 {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 .workspace {
@@ -1345,12 +1332,17 @@ h1 {
   min-height: 0;
   display: flex;
 }
+/* The canvas: white, with a dot grid faint enough to stay behind the graph. */
 .drawing {
+  --graph-bg: var(--color-graph-bg);
   position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
-  background: #faf6ee;
+  background-color: var(--color-graph-bg);
+  background-image: radial-gradient(var(--color-graph-dot) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
   /* The search sizes itself to the drawing's width (see SourceSearch.vue). */
   container-type: inline-size;
 }
@@ -1358,25 +1350,7 @@ h1 {
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
-  display: flex;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-}
-.views button {
-  height: 28px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-.views button.on {
-  background: var(--color-text);
-  color: #fff;
+  background: var(--color-surface-muted);
 }
 /* The bottom right corner: the selection mode switch, then zoom. */
 .corner {
@@ -1391,104 +1365,73 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  height: var(--control-md);
+  padding: 0 10px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
   color: var(--color-text-muted);
 }
 .select-mode:hover {
   color: var(--color-text);
-  background: var(--color-page);
+  border-color: var(--color-border-strong);
 }
 .select-mode.on,
 .select-mode.on:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: #fff;
+  border-color: var(--color-accent-line);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
 }
 /* The toolbar for the picked sources, top left of the drawing while selection mode is on. */
 .selection {
   position: absolute;
   top: var(--space-3);
   left: var(--space-3);
-  right: 220px;
+  z-index: 12;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1);
   width: max-content;
   max-width: calc(100% - 220px);
-  padding: 6px 8px 6px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
   box-shadow: var(--shadow-popover);
   font-size: var(--text-sm);
 }
 .selection .count {
-  font-weight: 700;
+  margin-right: var(--space-1);
+  font-weight: var(--weight-semibold);
   color: var(--color-accent-strong);
   font-variant-numeric: tabular-nums;
 }
-.selection > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: var(--color-text);
-  cursor: pointer;
-}
-.selection > button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.selection .link {
-  padding: 0;
-  font-weight: 400;
-  color: var(--color-text-muted);
-  text-decoration: underline;
-}
 .selection .copy {
-  justify-content: center;
-  width: 30px;
-  border-radius: 50%;
-  color: var(--color-text-muted);
-}
-.selection .copy:hover {
-  color: var(--color-text);
-  background: var(--color-page);
+  width: var(--control-sm);
+  height: var(--control-sm);
 }
 .selection .divider {
   align-self: stretch;
   width: 1px;
-  margin: 4px 0;
+  margin: 4px var(--space-1);
   background: var(--color-line);
-}
-.selection .done {
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--color-text);
-  color: #fff;
 }
 .selection-status {
   position: absolute;
-  top: 66px;
+  top: 60px;
   left: var(--space-3);
+  z-index: 12;
   margin: 0;
-  padding: 5px 12px;
-  border-radius: 999px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
   background: var(--color-text);
   color: var(--color-surface);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-medium);
+  box-shadow: var(--shadow-popover);
 }
 .selection-status.failed {
   background: var(--color-danger);
@@ -1496,18 +1439,20 @@ h1 {
 .controls {
   display: flex;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 .controls button {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 10px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
   border: 0;
   border-left: 1px solid var(--color-line);
   background: none;
   font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   color: var(--color-text-muted);
 }
 .controls button:first-child {
@@ -1515,7 +1460,10 @@ h1 {
 }
 .controls button:hover {
   color: var(--color-text);
-  background: var(--color-page);
+  background: var(--color-surface-muted);
+}
+.controls button:focus-visible {
+  outline-offset: -2px;
 }
 .hint {
   position: absolute;
@@ -1525,7 +1473,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px var(--space-5);
+  gap: 6px var(--space-4);
   margin: 0;
   font-size: var(--text-xs);
   color: var(--color-text-muted);
@@ -1534,290 +1482,112 @@ h1 {
 .hint span {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 .hint .start {
-  width: 24px;
-  height: 13px;
-  border-radius: 999px;
+  width: 20px;
+  height: 12px;
+  border-radius: 4px;
   background: var(--color-text);
 }
 .hint .line {
-  width: 24px;
-  border-top: 2px solid #8f8a7f;
+  width: 20px;
+  border-top: 1.5px solid var(--color-link);
 }
 .hint .topic {
-  font-weight: 700;
-}
-.hint .topic .dot {
-  background: currentColor;
+  font-weight: var(--weight-medium);
 }
 .hint .dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--color-text-muted);
 }
 .empty {
   margin: auto;
-  max-width: 440px;
+  max-width: 420px;
   padding: var(--space-6);
   text-align: center;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 .empty h2 {
-  font-family: var(--font-title);
-  color: var(--color-text);
   margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
+  color: var(--color-text);
 }
-.notice {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-}
+/* A message along the foot of the graph: a notice, or a refusal (`failed`). */
 .bar {
-  padding: var(--space-2) var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 4px 8px 4px var(--space-4);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
+  font-size: var(--text-sm);
+  color: var(--color-text);
 }
-.connection-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.4);
-  padding: 20px;
+.bar.failed {
+  border-top-color: #f1cfcc;
+  background: var(--color-danger-soft);
+  color: var(--color-danger-strong);
 }
-
-.connection-dialog {
-  width: min(100%, 440px);
+.dismiss-message {
+  margin-left: auto;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  color: inherit;
+}
+.bar.failed .dismiss-message:hover {
+  background: rgba(194, 65, 59, 0.1);
+  color: inherit;
+}
+.contribution-link {
+  font-size: var(--text-sm);
+}
+.connection-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 24px;
-  border-radius: 12px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  gap: var(--space-4);
 }
-
-.connection-dialog h2 {
-  margin: 0;
+.connection-form .quiet {
+  font-size: var(--text-sm);
 }
-
-.connection-dialog select {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.connection-actions {
+.connection-form .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
-
-
-.selection .connection-trigger {
-  width: auto;
-  min-width: max-content;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.selection .connection-trigger:not(:disabled):hover {
-  background: var(--color-page);
-  border-color: var(--color-text);
-}
-
-
-.project-title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
-  margin-top: 4px;
-}
-
-.project-tabs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.project-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.project-tabs button:hover {
-  border-color: var(--color-text);
-  color: var(--color-text);
-}
-
-.project-tabs button.active {
-  background: var(--color-text);
-  border-color: var(--color-text);
-  color: var(--color-surface);
-}
-
-.tab-count {
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--color-page);
-  color: var(--color-text);
-  font-size: var(--text-xs);
-}
-
 .contributions-page {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-6) var(--space-6);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
-
-.contributions-page h2 {
-  font-family: var(--font-title);
-  font-size: var(--text-2xl);
-  margin-bottom: 8px;
-}
-
-.contributions-intro {
-  margin-bottom: 20px;
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-}
-
-
 .contribution-tabs {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.contribution-tabs button {
-  padding: 12px 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.contribution-tabs button.active {
-  color: var(--color-text);
-  border-bottom-color: var(--color-text);
-}
-
-.review-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.review-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--space-6));
+  padding: 0 var(--space-6);
   background: var(--color-surface);
+}
+.contributions-intro {
   color: var(--color-text-muted);
-  font: inherit;
   font-size: var(--text-sm);
-  cursor: pointer;
 }
-
-.review-tabs button.active {
-  background: var(--color-text);
-  color: var(--color-surface);
-  border-color: var(--color-text);
+.review-tabs {
+  align-self: flex-start;
 }
-
-.review-count {
-  font-size: var(--text-xs);
-  font-weight: 700;
-}
-
-
-.contribution-link {
-  margin-left: 12px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-strong);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.contribution-link:hover {
-  color: var(--color-text);
-}
-
-
-.dismiss-message {
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 20px;
-  cursor: pointer;
-}
-
-.notice.bar,
-.refusal.bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-
-
-
-@media (max-width: 800px) {
-  .project-title-row {
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .contributions-page {
-    padding: 16px;
-  }
-}
-
-
 @media (max-width: 800px) {
   .page {
     height: auto;
@@ -1825,18 +1595,43 @@ h1 {
   .heading {
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-1);
+  }
+  .tools {
+    flex-wrap: wrap;
   }
   .workspace {
     flex-direction: column;
   }
   .drawing {
     flex: none;
-    height: 420px;
+    height: 440px;
   }
-
-
-
-
+  .contributions-page {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+  .contribution-tabs {
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4);
+  }
+}
+/* A phone: the legend leaves the canvas and sits in a strip under it, so it never covers a source. */
+@media (max-width: 600px) {
+  .drawing {
+    height: 480px;
+    padding-bottom: 56px;
+  }
+  .hint {
+    right: var(--space-3);
+    bottom: 0;
+    left: 0;
+    min-height: 56px;
+    padding: 0 var(--space-3);
+    gap: 2px var(--space-3);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .corner {
+    bottom: 68px;
+  }
 }
 </style>
