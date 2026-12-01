@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import GraphCanvas from "../graph/GraphCanvas.vue";
@@ -107,11 +107,28 @@ function removePage(source: Source) {
 }
 
 /*
- * Proposing. A new project's only member and reviewer is its creator, so proposing to it is
- * accepted at once and the session is merged; an existing project's reviewers decide themselves.
+ * Proposing. When the user is a project's only member, nobody else could review the proposal, so
+ * it is accepted at once and the session is merged; this includes a project created here. In a
+ * project with other members, its reviewers decide.
  */
 const NEW = "new";
 const target = ref<ProjectId | typeof NEW>(NEW);
+
+/** Whether each project the user looked at has them as its only member; absent until known. */
+const soloIn = ref(new Map<ProjectId, boolean>());
+async function isSolo(project: ProjectId): Promise<boolean> {
+  const known = soloIn.value.get(project);
+  if (known !== undefined) return known;
+  const result = await call("/projects/members", api.projects.members({ project }));
+  const solo = !("failed" in result) && result.members.length === 1;
+  soloIn.value.set(project, solo);
+  return solo;
+}
+watch(target, (project) => {
+  if (project !== NEW) void isSolo(project);
+});
+/** Whether proposing to the chosen project adds the session straight to its graph. */
+const direct = computed(() => target.value === NEW || soloIn.value.get(target.value) === true);
 const newName = ref("");
 const proposed = ref<{ project: ProjectId; name: string; merged: boolean } | null>(null);
 const savedInto = computed(() => (props.project ? (projects.value.find((row) => row.project === props.project) ?? null) : null));
@@ -138,11 +155,16 @@ async function propose() {
     }
     const submitted = await call("/projects/contributions/submit", api.projects.contributions.submit({ project, other: graph.value.graph }));
     if ("failed" in submitted) return void (refusal.value = submitted.failed);
-    if (creating) {
+    const solo = creating || (await isSolo(project));
+    if (solo) {
       const accepted = await call("/projects/contributions/accept", api.projects.contributions.accept({ proposal: submitted.proposal }));
-      if ("failed" in accepted) return void (refusal.value = accepted.failed);
+      if ("failed" in accepted) {
+        // The proposal stands; the user can still accept it on the project's page.
+        proposed.value = { project, name, merged: false };
+        return void (refusal.value = accepted.failed);
+      }
     }
-    proposed.value = { project, name, merged: creating };
+    proposed.value = { project, name, merged: solo };
   } finally {
     busy.value = false;
   }
@@ -227,8 +249,10 @@ async function propose() {
         <p class="quiet">This session is still recording. Save it in the extension, then propose it here.</p>
       </template>
       <form v-else-if="project" class="propose-form" @submit.prevent="propose">
-        <p class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. Propose it so a reviewer can add it to the project's graph.</p>
-        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose to this project" }}</button>
+        <p v-if="direct" class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. You're its only member, so it goes straight into the project's graph.</p>
+        <p v-else class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. Propose it so a reviewer can add it to the project's graph.</p>
+        <button v-if="direct" type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Adding…" : "Add to this project" }}</button>
+        <button v-else type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose to this project" }}</button>
       </form>
       <form v-else class="propose-form" @submit.prevent="propose">
         <label class="field">
@@ -242,7 +266,7 @@ async function propose() {
           New project's name
           <input v-model="newName" type="text" maxlength="80" placeholder="What are you researching?" autocomplete="off" />
         </label>
-        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose" }}</button>
+        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? (direct ? "Adding…" : "Proposing…") : direct ? "Add" : "Propose" }}</button>
       </form>
     </footer>
   </Dialog>
