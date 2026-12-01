@@ -9,21 +9,21 @@
       :root { --page: #f7f8fa; --card: #ffffff; --ink: #242438; --grey: #67697a; --subtle: #8b8d9c; --line: #eceef2; --border: #e0e2e9; --border-strong: #c9ccd6; --accent: #5549cd; --accent-strong: #473bb5; --accent-soft: #eeecfa; --danger: #c2413b; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
       * { box-sizing: border-box; }
       [hidden] { display: none !important; }
-      body { margin: 0; padding: 16px; min-width: 260px; background: var(--page); color: var(--ink); font: 13px/1.45 "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+      body { margin: 0; padding: 16px; min-width: 260px; background: var(--page); color: var(--ink); font: 13px/1.5 "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: "cv11", "ss01"; }
       h1 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
       h1 svg { flex: none; color: var(--accent); }
       h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--grey); }
       section, .block { padding: 14px 0; border-top: 1px solid var(--border); }
       label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 500; }
-      input, select { width: 100%; height: 32px; margin-bottom: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+      input, select { width: 100%; height: 36px; margin-bottom: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: inherit; font: inherit; font-size: 14px; transition: border-color 0.12s, box-shadow 0.12s; }
       input::placeholder { color: var(--subtle); }
       input:hover, select:hover { border-color: var(--border-strong); }
       input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(85, 73, 205, 0.22); }
-      button { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; }
+      button { height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; transition: background-color 0.12s, border-color 0.12s, color 0.12s; }
       button:hover:not(:disabled) { border-color: var(--border-strong); background: #f3f4f7; }
       button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       button:disabled { opacity: 0.5; cursor: default; }
-      #start { width: 100%; height: 36px; border-color: var(--accent); background: var(--accent); color: #fff; }
+      #start { width: 100%; height: 40px; font-size: 14px; border-color: var(--accent); background: var(--accent); color: #fff; }
       #start:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); }
       #stop { border-color: var(--ink); background: var(--ink); color: #fff; }
       #stop:hover:not(:disabled) { border-color: #34344d; background: #34344d; }
