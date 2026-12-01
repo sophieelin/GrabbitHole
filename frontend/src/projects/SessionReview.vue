@@ -290,14 +290,19 @@ async function propose() {
   gap: var(--space-4);
   height: min(60vh, 560px);
 }
+/* The same canvas as a project's: its background and faint dot grid. */
 .drawing {
+  --graph-bg: var(--color-graph-bg);
   position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: #faf6ee;
+  background-color: var(--color-graph-bg);
+  background-image: radial-gradient(var(--color-graph-dot) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+  background-position: 10px 10px;
   overflow: hidden;
   container-type: inline-size;
 }
