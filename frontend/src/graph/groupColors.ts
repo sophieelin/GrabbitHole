@@ -5,7 +5,7 @@
  *
  * Each entry has three shades:
  * - `color`: borders, dots, and links inside a group.
- * - `tint`: a light fill, used sparingly (hovering a source).
+ * - `tint`: a light fill, the background of a source in the group.
  * - `ink`: the color darkened toward the text color, for group names written in their color, so small
  *   text stays readable on white (at least 4.5:1).
  */

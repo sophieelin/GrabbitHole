@@ -919,8 +919,9 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   box-shadow: 0 0 0 2px var(--color-accent);
 }
 /*
- * A source. A plain one is white with a hairline border; one in a group takes a soft tint of the
- * group's color (`--group`) with its name in that color; one where a session started is dark.
+ * A source. A plain one is white with a hairline border; one in a group is filled with its group's
+ * light tint (`--group-tint`) inside a soft border in the group's color (`--group`); one where a
+ * session started is dark.
  */
 .pill {
   position: absolute;
@@ -943,12 +944,11 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
     box-shadow 0.15s,
     background-color 0.15s;
 }
-/* A source in a group stays white: a border in the group's color and a short bar on its left edge
-   mark the membership, and its name stays in the text color. */
+/* A source in a group: a flat fill of the group's tint and a soft border in the group's color mark
+   the membership, and its name stays in the text color. */
 .pill.grouped {
-  background: var(--color-surface);
+  background: var(--group-tint);
   box-shadow:
-    inset 3px 0 0 var(--group),
     inset 0 0 0 1px color-mix(in srgb, var(--group) 55%, #ffffff),
     0 1px 2px rgba(36, 36, 56, 0.05);
 }
@@ -963,9 +963,8 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
     0 2px 6px rgba(36, 36, 56, 0.08);
 }
 .pill.grouped:hover {
-  background: var(--group-tint);
+  background: color-mix(in srgb, var(--group) 12%, var(--group-tint));
   box-shadow:
-    inset 3px 0 0 var(--group),
     inset 0 0 0 1px var(--group),
     0 2px 6px rgba(36, 36, 56, 0.08);
 }
@@ -983,7 +982,6 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
 .pill.grouped.selected,
 .pill.grouped.selected:hover {
   box-shadow:
-    inset 3px 0 0 var(--group),
     inset 0 0 0 1px color-mix(in srgb, var(--group) 55%, #ffffff),
     0 0 0 2px var(--graph-bg, #ffffff),
     0 0 0 4px var(--color-accent);
