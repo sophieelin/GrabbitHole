@@ -105,12 +105,16 @@ Defined in [Contributing](../design/concepts/Contributing.md), line 2.
   - Refuses `PROPOSAL_NOT_FOUND`: There is no such proposal.
   - Refuses `PROPOSAL_NOT_PENDING`: This proposal is no longer pending.
   - Refuses `NOT_PROPOSER`: Only the proposer can withdraw this proposal.
+- `acknowledge(proposal: Proposal, user: User) : returns ()`
+  - Refuses `PROPOSAL_NOT_FOUND`: There is no such proposal.
+  - Refuses `NOT_PROPOSER`: Only the proposer can acknowledge this decision.
+  - Refuses `PROPOSAL_NOT_DECIDED`: This proposal has no review decision.
 
 #### Queries
 
-- `_proposal(proposal: Proposal) : optional (proposer: User, target: Item, change: Change, status: Status, reviewer: User, reason: String)`
+- `_proposal(proposal: Proposal) : optional (proposer: User, target: Item, change: Change, status: Status, reviewer: User, reason: String, seen: Seen)`
 - `_pending(target: Item) : many (proposal: Proposal, proposer: User, change: Change)`
-- `_proposals(target: Item) : many (proposal: Proposal, proposer: User, change: Change, status: Status, reviewer: User, reason: String)`
+- `_proposals(target: Item) : many (proposal: Proposal, proposer: User, change: Change, status: Status, reviewer: User, reason: String, seen: Seen)`
 
 #### Instances
 
@@ -306,8 +310,8 @@ _the authored explanation; this section records the generated shape._
 ### all proposal history for (target)
 
 ```former
-Former "all proposal history for (target)" — inputs (target); bindings (proposal, proposer, proposerName, change, status, reviewer, reason); promises exactly one record — forms:
-  each Contributing._proposals (target) has (change, proposal, proposer, reason, reviewer, status)
+Former "all proposal history for (target)" — inputs (target); bindings (proposal, proposer, proposerName, change, status, reviewer, reason, seen); promises exactly one record — forms:
+  each Contributing._proposals (target) has (change, proposal, proposer, reason, reviewer, seen, status)
     where Registering._username (user: proposer) has (username: proposerName)
     form a record of
       change
@@ -316,14 +320,15 @@ Former "all proposal history for (target)" — inputs (target); bindings (propos
       proposerName
       reason
       reviewer
+      seen
       status
 ```
 
 ### proposal history for (target) by (user)
 
 ```former
-Former "proposal history for (target) by (user)" — inputs (target, user); bindings (proposal, proposerName, change, status, reviewer, reason); promises exactly one record — forms:
-  each Contributing._proposals (target) has (change, proposal, proposer: user, reason, reviewer, status)
+Former "proposal history for (target) by (user)" — inputs (target, user); bindings (proposal, proposerName, change, status, reviewer, reason, seen); promises exactly one record — forms:
+  each Contributing._proposals (target) has (change, proposal, proposer: user, reason, reviewer, seen, status)
     where Registering._username (user) has (username: proposerName)
     form a record of
       change
@@ -332,6 +337,7 @@ Former "proposal history for (target) by (user)" — inputs (target, user); bind
       proposerName
       reason
       reviewer
+      seen
       status
 ```
 
@@ -2769,8 +2775,8 @@ then
 ### projectMembers.AcceptInvitation
 
 Authored path: `projectMembers.AcceptInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 32.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 48.
 
 ```reaction
 when RequestBoundary.request (invitation, path: "/invitations/accept", requestId, session)
@@ -2781,8 +2787,8 @@ then
 ### projectMembers.AcceptInvitation:invitee#2
 
 Authored path: `projectMembers.AcceptInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 32.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 48.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.AcceptInvitation
@@ -2796,8 +2802,8 @@ then
 ### projectMembers.AcceptInvitation:invitee#3
 
 Authored path: `projectMembers.AcceptInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 32.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 48.
 
 ```reaction
 when Collaborating.acceptInvitation (invitation, user), asked by projectMembers.AcceptInvitation:invitee#2
@@ -2810,8 +2816,8 @@ then
 ### projectMembers.AcceptInvitation:noInvitation#2
 
 Authored path: `projectMembers.AcceptInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 32.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 48.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.AcceptInvitation
@@ -2822,11 +2828,184 @@ then
   RequestBoundary.respond (error: "INVITATION_NOT_FOUND", requestId)
 ```
 
+### projectMembers.AcknowledgeContribution
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+then
+  SignIn.use (session)
+```
+
+### projectMembers.AcknowledgeContribution:accepted#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project) has (item: target)
+  Contributing._proposal (proposal) has (proposer: user, status: "ACCEPTED", target)
+then
+  Contributing.acknowledge (proposal, user)
+```
+
+### projectMembers.AcknowledgeContribution:accepted#3
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when Contributing.acknowledge (proposal, user), asked by projectMembers.AcknowledgeContribution:accepted#2
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### projectMembers.AcknowledgeContribution:notAuthor#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project) has (item: target)
+  Contributing._proposal (proposal) has (target)
+  no Contributing._proposal (proposal) has (proposer: user)
+then
+  RequestBoundary.respond (error: "FORBIDDEN", requestId)
+```
+
+### projectMembers.AcknowledgeContribution:notMember#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: false)
+then
+  RequestBoundary.respond (error: "FORBIDDEN", requestId)
+```
+
+### projectMembers.AcknowledgeContribution:pending#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project) has (item: target)
+  Contributing._proposal (proposal) has (proposer: user, status: "PENDING", target)
+then
+  RequestBoundary.respond (error: "PROPOSAL_NOT_DECIDED", requestId)
+```
+
+### projectMembers.AcknowledgeContribution:rejected#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project) has (item: target)
+  Contributing._proposal (proposal) has (proposer: user, status: "REJECTED", target)
+then
+  Contributing.acknowledge (proposal, user)
+```
+
+### projectMembers.AcknowledgeContribution:rejected#3
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when Contributing.acknowledge (proposal, user), asked by projectMembers.AcknowledgeContribution:rejected#2
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+then
+  RequestBoundary.respond (requestId)
+```
+
+### projectMembers.AcknowledgeContribution:unknownProject#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  no Collaborating._project (project)
+then
+  RequestBoundary.respond (error: "PROJECT_NOT_FOUND", requestId)
+```
+
+### projectMembers.AcknowledgeContribution:unknownProposal#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project)
+  no Contributing._proposal (proposal)
+then
+  RequestBoundary.respond (error: "PROPOSAL_NOT_FOUND", requestId)
+```
+
+### projectMembers.AcknowledgeContribution:withdrawn#2
+
+Authored path: `projectMembers.AcknowledgeContribution`.
+- Covered by [Project members](../design/compositions/project-members.md), line 24.
+- Covered by [Project members](../design/compositions/project-members.md), line 45.
+
+```reaction
+when SignIn.use (session, subject: user), asked by projectMembers.AcknowledgeContribution
+where
+  earlier, RequestBoundary.request (path: "/projects/contributions/acknowledge", project, proposal, requestId, session)
+  Collaborating._canView (project, user) has (allowed: true)
+  Collaborating._getItem (project) has (item: target)
+  Contributing._proposal (proposal) has (proposer: user, status: "WITHDRAWN", target)
+then
+  RequestBoundary.respond (error: "PROPOSAL_NOT_DECIDED", requestId)
+```
+
 ### projectMembers.DeclineInvitation
 
 Authored path: `projectMembers.DeclineInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 33.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 49.
 
 ```reaction
 when RequestBoundary.request (invitation, path: "/invitations/decline", requestId, session)
@@ -2837,8 +3016,8 @@ then
 ### projectMembers.DeclineInvitation:invitee#2
 
 Authored path: `projectMembers.DeclineInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 33.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 49.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.DeclineInvitation
@@ -2852,8 +3031,8 @@ then
 ### projectMembers.DeclineInvitation:invitee#3
 
 Authored path: `projectMembers.DeclineInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 33.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 49.
 
 ```reaction
 when Collaborating.declineInvitation (invitation, user), asked by projectMembers.DeclineInvitation:invitee#2
@@ -2866,8 +3045,8 @@ then
 ### projectMembers.DeclineInvitation:noInvitation#2
 
 Authored path: `projectMembers.DeclineInvitation`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 33.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 49.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.DeclineInvitation
@@ -2881,8 +3060,8 @@ then
 ### projectMembers.GrantReviewer
 
 Authored path: `projectMembers.GrantReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 34.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 50.
 
 ```reaction
 when RequestBoundary.request (member, path: "/projects/reviewers/grant", project, requestId, session)
@@ -2893,8 +3072,8 @@ then
 ### projectMembers.GrantReviewer:notOwner#2
 
 Authored path: `projectMembers.GrantReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 34.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.GrantReviewer
@@ -2909,8 +3088,8 @@ then
 ### projectMembers.GrantReviewer:owner#2
 
 Authored path: `projectMembers.GrantReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 34.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.GrantReviewer
@@ -2924,8 +3103,8 @@ then
 ### projectMembers.GrantReviewer:owner#3
 
 Authored path: `projectMembers.GrantReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 34.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 50.
 
 ```reaction
 when Collaborating.grantReviewer (member, owner: user, project), asked by projectMembers.GrantReviewer:owner#2
@@ -2938,8 +3117,8 @@ then
 ### projectMembers.GrantReviewer:unknownProject#2
 
 Authored path: `projectMembers.GrantReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 34.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 50.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.GrantReviewer
@@ -2953,8 +3132,8 @@ then
 ### projectMembers.Invite
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when RequestBoundary.request (path: "/projects/invite", project, requestId, session, username)
@@ -2965,8 +3144,8 @@ then
 ### projectMembers.Invite:notOwner#2
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.Invite
@@ -2981,8 +3160,8 @@ then
 ### projectMembers.Invite:owner#2
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.Invite
@@ -2997,8 +3176,8 @@ then
 ### projectMembers.Invite:owner#3
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when Collaborating.invite (invitee, inviter: user, project, invitation), asked by projectMembers.Invite:owner#2
@@ -3011,8 +3190,8 @@ then
 ### projectMembers.Invite:unknownProject#2
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.Invite
@@ -3026,8 +3205,8 @@ then
 ### projectMembers.Invite:unknownUser#2
 
 Authored path: `projectMembers.Invite`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 30.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 46.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.Invite
@@ -3043,7 +3222,7 @@ then
 
 Authored path: `projectMembers.ListContributionHistory`.
 - Covered by [Project members](../design/compositions/project-members.md), line 10.
-- Covered by [Project members](../design/compositions/project-members.md), line 29.
+- Covered by [Project members](../design/compositions/project-members.md), line 44.
 
 ```reaction
 when RequestBoundary.request (path: "/projects/contributions/history", project, requestId, session)
@@ -3055,7 +3234,7 @@ then
 
 Authored path: `projectMembers.ListContributionHistory`.
 - Covered by [Project members](../design/compositions/project-members.md), line 10.
-- Covered by [Project members](../design/compositions/project-members.md), line 29.
+- Covered by [Project members](../design/compositions/project-members.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListContributionHistory
@@ -3072,7 +3251,7 @@ then
 
 Authored path: `projectMembers.ListContributionHistory`.
 - Covered by [Project members](../design/compositions/project-members.md), line 10.
-- Covered by [Project members](../design/compositions/project-members.md), line 29.
+- Covered by [Project members](../design/compositions/project-members.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListContributionHistory
@@ -3088,7 +3267,7 @@ then
 
 Authored path: `projectMembers.ListContributionHistory`.
 - Covered by [Project members](../design/compositions/project-members.md), line 10.
-- Covered by [Project members](../design/compositions/project-members.md), line 29.
+- Covered by [Project members](../design/compositions/project-members.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListContributionHistory
@@ -3105,7 +3284,7 @@ then
 
 Authored path: `projectMembers.ListContributionHistory`.
 - Covered by [Project members](../design/compositions/project-members.md), line 10.
-- Covered by [Project members](../design/compositions/project-members.md), line 29.
+- Covered by [Project members](../design/compositions/project-members.md), line 44.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListContributionHistory
@@ -3120,7 +3299,7 @@ then
 
 Authored path: `projectMembers.ListMembers`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 27.
+- Covered by [Project members](../design/compositions/project-members.md), line 42.
 
 ```reaction
 when RequestBoundary.request (path: "/projects/members", project, requestId, session)
@@ -3132,7 +3311,7 @@ then
 
 Authored path: `projectMembers.ListMembers`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 27.
+- Covered by [Project members](../design/compositions/project-members.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListMembers
@@ -3148,7 +3327,7 @@ then
 
 Authored path: `projectMembers.ListMembers`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 27.
+- Covered by [Project members](../design/compositions/project-members.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListMembers
@@ -3164,7 +3343,7 @@ then
 
 Authored path: `projectMembers.ListMembers`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 27.
+- Covered by [Project members](../design/compositions/project-members.md), line 42.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListMembers
@@ -3178,8 +3357,8 @@ then
 ### projectMembers.ListMyInvitations
 
 Authored path: `projectMembers.ListMyInvitations`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 31.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 47.
 
 ```reaction
 when RequestBoundary.request (path: "/invitations/mine", requestId, session)
@@ -3190,8 +3369,8 @@ then
 ### projectMembers.ListMyInvitations#2
 
 Authored path: `projectMembers.ListMyInvitations`.
-- Covered by [Project members](../design/compositions/project-members.md), line 22.
-- Covered by [Project members](../design/compositions/project-members.md), line 31.
+- Covered by [Project members](../design/compositions/project-members.md), line 37.
+- Covered by [Project members](../design/compositions/project-members.md), line 47.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListMyInvitations
@@ -3205,7 +3384,7 @@ then
 
 Authored path: `projectMembers.ListPendingProposals`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 28.
+- Covered by [Project members](../design/compositions/project-members.md), line 43.
 
 ```reaction
 when RequestBoundary.request (path: "/projects/contributions/pending", project, requestId, session)
@@ -3217,7 +3396,7 @@ then
 
 Authored path: `projectMembers.ListPendingProposals`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 28.
+- Covered by [Project members](../design/compositions/project-members.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListPendingProposals
@@ -3233,7 +3412,7 @@ then
 
 Authored path: `projectMembers.ListPendingProposals`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 28.
+- Covered by [Project members](../design/compositions/project-members.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListPendingProposals
@@ -3249,7 +3428,7 @@ then
 
 Authored path: `projectMembers.ListPendingProposals`.
 - Covered by [Project members](../design/compositions/project-members.md), line 6.
-- Covered by [Project members](../design/compositions/project-members.md), line 28.
+- Covered by [Project members](../design/compositions/project-members.md), line 43.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.ListPendingProposals
@@ -3263,8 +3442,8 @@ then
 ### projectMembers.RemoveMember
 
 Authored path: `projectMembers.RemoveMember`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 36.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 52.
 
 ```reaction
 when RequestBoundary.request (member, path: "/projects/members/remove", project, requestId, session)
@@ -3275,8 +3454,8 @@ then
 ### projectMembers.RemoveMember:notOwner#2
 
 Authored path: `projectMembers.RemoveMember`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 36.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 52.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RemoveMember
@@ -3291,8 +3470,8 @@ then
 ### projectMembers.RemoveMember:owner#2
 
 Authored path: `projectMembers.RemoveMember`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 36.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 52.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RemoveMember
@@ -3306,8 +3485,8 @@ then
 ### projectMembers.RemoveMember:owner#3
 
 Authored path: `projectMembers.RemoveMember`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 36.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 52.
 
 ```reaction
 when Collaborating.removeMember (member, owner: user, project), asked by projectMembers.RemoveMember:owner#2
@@ -3320,8 +3499,8 @@ then
 ### projectMembers.RemoveMember:unknownProject#2
 
 Authored path: `projectMembers.RemoveMember`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 36.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 52.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RemoveMember
@@ -3335,8 +3514,8 @@ then
 ### projectMembers.RevokeReviewer
 
 Authored path: `projectMembers.RevokeReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 35.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 51.
 
 ```reaction
 when RequestBoundary.request (member, path: "/projects/reviewers/revoke", project, requestId, session)
@@ -3347,8 +3526,8 @@ then
 ### projectMembers.RevokeReviewer:notOwner#2
 
 Authored path: `projectMembers.RevokeReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 35.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 51.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RevokeReviewer
@@ -3363,8 +3542,8 @@ then
 ### projectMembers.RevokeReviewer:owner#2
 
 Authored path: `projectMembers.RevokeReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 35.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 51.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RevokeReviewer
@@ -3378,8 +3557,8 @@ then
 ### projectMembers.RevokeReviewer:owner#3
 
 Authored path: `projectMembers.RevokeReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 35.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 51.
 
 ```reaction
 when Collaborating.revokeReviewer (member, owner: user, project), asked by projectMembers.RevokeReviewer:owner#2
@@ -3392,8 +3571,8 @@ then
 ### projectMembers.RevokeReviewer:unknownProject#2
 
 Authored path: `projectMembers.RevokeReviewer`.
-- Covered by [Project members](../design/compositions/project-members.md), line 24.
-- Covered by [Project members](../design/compositions/project-members.md), line 35.
+- Covered by [Project members](../design/compositions/project-members.md), line 39.
+- Covered by [Project members](../design/compositions/project-members.md), line 51.
 
 ```reaction
 when SignIn.use (session, subject: user), asked by projectMembers.RevokeReviewer
@@ -4758,6 +4937,7 @@ not listed here have no explicit input contract.
 - `/invitations/decline` — requires `invitation`, `session`
 - `/invitations/mine` — requires `session`
 - `/projects/contributions/accept` — requires `proposal`, `session`
+- `/projects/contributions/acknowledge` — requires `project`, `proposal`, `session`
 - `/projects/contributions/history` — requires `project`, `session`
 - `/projects/contributions/pending` — requires `project`, `session`
 - `/projects/contributions/reject` — requires `proposal`, `reason`, `session`

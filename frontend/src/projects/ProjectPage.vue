@@ -107,6 +107,12 @@ function clearNotice() {
   notice.value = "";
 }
 
+watch(projectView, (view) => {
+  if (view === "contributions") {
+    void Promise.all([loadPending(), loadHistory()]);
+  }
+});
+
 /** Clear old confirmations when switching project views. */
 watch(projectView, () => {
   clearNotice();
@@ -132,6 +138,26 @@ type HistoryProposal =
 const history = ref<HistoryProposal[]>([]);
 const historyLoading = ref(false);
 const historyError = ref("");
+
+
+const unreadDecisions = computed(() =>
+  history.value.filter(
+    (proposal) =>
+      proposal.proposer === myId.value &&
+      (proposal.status === "ACCEPTED" ||
+        proposal.status === "REJECTED") &&
+      !proposal.seen,
+  ).length,
+);
+
+const pendingReviews = computed(() =>
+  canReview.value ? pending.value.length : 0,
+);
+
+const notificationCount = computed(
+  () => unreadDecisions.value + pendingReviews.value,
+);
+
 
 
 /** Group colors from `groupColors.ts`, given to groups in the order they were made. */
@@ -320,11 +346,13 @@ async function confirmDeleteGroup() {
  * A source chosen from the search: selected (which opens its panel) in the current view, then brought
  * to the middle and pulsed, as after switching views, and kept there as the panel narrows the drawing.
  */
+
 async function focusSearched(source: SourceId) {
-  selectedId.value = source;
+  selectSource(source);
   await nextTick();
   canvas.value?.focusSource(source);
 }
+
 
 /**
  * "Select all sources" from a group's menu. Already selecting: the group's sources join the selection.
@@ -762,6 +790,34 @@ function viewConnection(connection: ConnectionId) {
 }
 
 
+
+async function acknowledgeProposal(proposal: ProposalId) {
+  busy.value = true;
+  refusal.value = "";
+
+  try {
+    const result = await call(
+      "/projects/contributions/acknowledge",
+      api.projects.contributions.acknowledge({
+        project,
+        proposal,
+      }),
+    );
+
+    if ("failed" in result) {
+      refusal.value = result.failed;
+    } else {
+      await loadHistory();
+    }
+  } catch {
+    refusal.value = "Could not mark the decision as seen.";
+  } finally {
+    busy.value = false;
+  }
+}
+
+
+
 async function withdrawProposal(proposal: ProposalId) {
   busy.value = true;
   refusal.value = "";
@@ -909,9 +965,15 @@ if (failures.length > 0) {
       @click="projectView = 'contributions'"
     >
       Contributions
-      <!-- <span v-if="pending.length" class="tab-count">
-        {{ pending.length }}
-      </span> -->
+      
+<span
+  v-if="notificationCount > 0"
+  class="count-badge"
+  aria-label="Notifications requiring attention"
+>
+  {{ notificationCount }}
+</span>
+
     </button>
   </nav>
 </div>
@@ -1129,6 +1191,10 @@ if (failures.length > 0) {
       @click="contributionSection = 'mine'"
     >
       My contributions
+
+      <span v-if="unreadDecisions > 0" class="count-badge">
+  {{ unreadDecisions }}
+</span>
     </button>
 
     <button
@@ -1138,7 +1204,11 @@ if (failures.length > 0) {
       :aria-pressed="contributionSection === 'review'"
       @click="contributionSection = 'review'"
     >
-      Review contributions
+      Review contributions 
+
+      <span v-if="pendingReviews > 0" class="count-badge">
+  {{ pendingReviews }}
+</span>
     </button>
   </nav>
 
@@ -1166,6 +1236,8 @@ if (failures.length > 0) {
       :loading="historyLoading"
       :error="historyError"
       @withdraw="withdrawProposal"
+      @acknowledge="acknowledgeProposal"
+      
     />
   </template>
 
@@ -1672,6 +1744,25 @@ h1 {
 .review-tabs {
   align-self: flex-start;
 }
+
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: white;
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 800px) {
   .page {
     height: auto;

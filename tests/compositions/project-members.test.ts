@@ -233,4 +233,119 @@ test("contribution history respects author and reviewer permissions", async () =
   ).toEqual({ error: "FORBIDDEN" });
 });
 
+
+test("acknowledgment endpoint enforces author and project permissions", async () => {
+  const { application, api, register } = await startGrabbitHole();
+
+  const owner = await register("owner");
+  const bobby = await register("bobby");
+  const stranger = await register("stranger");
+
+  const { project } = ok(
+    await api["/projects/create"]({
+      session: owner.session,
+      name: "Notification Testing",
+    }),
+  );
+
+  const { project: otherProject } = ok(
+    await api["/projects/create"]({
+      session: owner.session,
+      name: "Other Research",
+    }),
+  );
+
+  await application.whenIdle();
+
+  const { invitation } = ok(
+    await api["/projects/invite"]({
+      session: owner.session,
+      project,
+      username: "bobby",
+    }),
+  );
+
+  ok(
+    await api["/invitations/accept"]({
+      session: bobby.session,
+      invitation,
+    }),
+  );
+
+  const [{ item: target }] =
+    await application.concepts.Collaborating._getItem({ project });
+
+  const { Contributing } = application.concepts;
+
+  const { proposal } = ok(
+    await Contributing.propose({
+      user: bobby.user,
+      target,
+      change: JSON.stringify({
+        operation: "EDIT_NOTE",
+        note: "example-note",
+        text: "Proposed change",
+      }),
+    }),
+  );
+
+  const acknowledge = (session: typeof bobby.session, projectId = project) =>
+    api["/projects/contributions/acknowledge"]({
+      session,
+      project: projectId,
+      proposal,
+    });
+
+  // Pending proposals cannot be acknowledged.
+  expect(await acknowledge(bobby.session)).toEqual({
+    error: "PROPOSAL_NOT_DECIDED",
+  });
+
+  ok(
+    await Contributing.reject({
+      proposal,
+      reviewer: owner.user,
+      reason: "Needs more evidence.",
+    }),
+  );
+
+  const before = ok(
+    await api["/projects/contributions/history"]({
+      session: bobby.session,
+      project,
+    }),
+  );
+
+  expect(before.proposals.find((row) => row.proposal === proposal)?.seen)
+    .toBe(false);
+
+  // Only the original author can acknowledge.
+  expect(await acknowledge(owner.session)).toEqual({
+    error: "FORBIDDEN",
+  });
+
+  expect(await acknowledge(stranger.session)).toEqual({
+    error: "FORBIDDEN",
+  });
+
+  // The proposal must belong to the specified project.
+  expect(await acknowledge(bobby.session, otherProject)).not.toEqual({});
+
+  // The author can acknowledge their decision.
+  expect(await acknowledge(bobby.session)).toEqual({});
+
+  const after = ok(
+    await api["/projects/contributions/history"]({
+      session: bobby.session,
+      project,
+    }),
+  );
+
+  expect(after.proposals.find((row) => row.proposal === proposal)?.seen)
+    .toBe(true);
+
+  // Repeated acknowledgment is harmless.
+  expect(await acknowledge(bobby.session)).toEqual({});
+});
+
 });

@@ -5,12 +5,14 @@ export type Proposal = string & { readonly __brand: "Proposal" };
 export class ProposalNotFound extends Error {}
 export class ProposalNotPending extends Error {}
 export class NotProposer extends Error {}
+export class ProposalNotDecided extends Error {}
 
 export type ProposalStatus =
   | "PENDING"
   | "ACCEPTED"
   | "REJECTED"
   | "WITHDRAWN";
+
 
 interface ProposalDocument<User, Item, Change> {
   _id: Proposal;
@@ -20,7 +22,9 @@ interface ProposalDocument<User, Item, Change> {
   status: ProposalStatus;
   reviewer?: User;
   reason?: string;
+  seen?: boolean;
 }
+
 
 /** Manages proposals and their approval status independently of the work being changed. */
 export class ContributingConcept<
@@ -53,10 +57,12 @@ export class ContributingConcept<
       target,
       change,
       status: "PENDING",
+      seen: false,
     });
 
     return { proposal };
   }
+
 
 
 async accept({
@@ -68,12 +74,15 @@ async accept({
 }) {
   const result = await this.proposals.updateOne(
     { _id: proposal, status: "PENDING" },
-    {
-      $set: {
-        status: "ACCEPTED",
-        reviewer,
+    [
+      {
+        $set: {
+          status: "ACCEPTED",
+          reviewer,
+          seen: { $eq: ["$proposer", reviewer] },
+        },
       },
-    },
+    ],
   );
 
   if (result.modifiedCount === 0) {
@@ -88,6 +97,8 @@ async accept({
 
   return {};
 }
+
+
 
 async reject({
   proposal,
@@ -100,13 +111,16 @@ async reject({
 }) {
   const result = await this.proposals.updateOne(
     { _id: proposal, status: "PENDING" },
-    {
-      $set: {
-        status: "REJECTED",
-        reviewer,
-        reason,
+    [
+      {
+        $set: {
+          status: "REJECTED",
+          reviewer,
+          reason,
+          seen: { $eq: ["$proposer", reviewer] },
+        },
       },
-    },
+    ],
   );
 
   if (result.modifiedCount === 0) {
@@ -121,6 +135,7 @@ async reject({
 
   return {};
 }
+
 
 async withdraw({
   proposal,
@@ -149,7 +164,7 @@ async withdraw({
       status: "PENDING",
       proposer: user,
     },
-    { $set: { status: "WITHDRAWN" } },
+    { $set: { status: "WITHDRAWN", seen: true } },
   );
 
   if (result.modifiedCount === 0) {
@@ -158,6 +173,48 @@ async withdraw({
 
   return {};
 }
+
+
+async acknowledge({
+  proposal,
+  user,
+}: {
+  proposal: Proposal;
+  user: User;
+}) {
+  const found = await this.proposals.findOne({ _id: proposal });
+
+  if (!found) {
+    throw new ProposalNotFound("There is no such proposal.");
+  }
+
+  if (found.proposer !== user) {
+    throw new NotProposer(
+      "Only the proposer can acknowledge this decision.",
+    );
+  }
+
+  if (
+    found.status !== "ACCEPTED" &&
+    found.status !== "REJECTED"
+  ) {
+    throw new ProposalNotDecided(
+      "This proposal has no review decision.",
+    );
+  }
+
+  await this.proposals.updateOne(
+    {
+      _id: proposal,
+      proposer: user,
+      status: { $in: ["ACCEPTED", "REJECTED"] },
+    },
+    { $set: { seen: true } },
+  );
+
+  return {};
+}
+
 
 
   
@@ -173,6 +230,7 @@ async _proposal({ proposal }: { proposal: Proposal }) {
         status: found.status,
         reviewer: found.reviewer ?? "",
         reason: found.reason ?? "",
+        seen: found.seen ?? true,
       }];
 }
 
@@ -204,6 +262,7 @@ async _proposal({ proposal }: { proposal: Proposal }) {
       status: row.status,
       reviewer: row.reviewer ?? "",
       reason: row.reason ?? "",
+      seen: row.seen ?? true,
     }));
   }
 
