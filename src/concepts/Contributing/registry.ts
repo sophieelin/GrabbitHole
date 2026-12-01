@@ -8,6 +8,7 @@ import {
   ContributingConcept,
   ProposalNotFound,
   ProposalNotPending,
+  ProposalNotDecided,
   NotProposer,
 } from "./Contributing.ts";
 
@@ -20,9 +21,10 @@ export const contributing = registerConcept({
     mongo: ({ database }: { database: Db }, name: string) =>
       new Contributing(database, name),
   },
-  refusals: {
+refusals: {
   PROPOSAL_NOT_FOUND: ProposalNotFound,
   PROPOSAL_NOT_PENDING: ProposalNotPending,
+  PROPOSAL_NOT_DECIDED: ProposalNotDecided,
   NOT_PROPOSER: NotProposer,
 },
 });

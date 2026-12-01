@@ -58,17 +58,20 @@ describe("Project contributions", () => {
 
     // Verify the proposal.
     expect(await Contributing._proposal({ proposal })).toEqual([
-      {
-        proposer: maya.user,
-        target,
-        change: JSON.stringify({
-          operation: "MERGE_GRAPH",
-          other,
-        }),
-        status: "PENDING",
-        reviewer: "",
-        reason: "",
-      },
+    
+{
+  proposer: maya.user,
+  target,
+  change: JSON.stringify({
+    operation: "MERGE_GRAPH",
+    other,
+  }),
+  status: "PENDING",
+  reviewer: "",
+  reason: "",
+  seen: false,
+},
+
     ]);
 
     // Submission must not merge the graphs yet.

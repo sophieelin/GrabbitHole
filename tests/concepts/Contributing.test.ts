@@ -45,6 +45,7 @@ describe("Contributing", () => {
         status: "PENDING",
         reviewer: "",
         reason: "",
+        	seen: false, 
       },
     ]);
 
@@ -115,6 +116,7 @@ describe("Contributing", () => {
         status: "PENDING",
         reviewer: "",
         reason: "",
+        seen: false,
       },
     ]);
   });
@@ -141,6 +143,7 @@ test("accepting a proposal records its reviewer", async () => {
     status: "ACCEPTED",
     reviewer: sam,
     reason: "",
+    seen: false,
   }]);
 
   expect(await contributing._pending({ target })).toEqual([]);
@@ -169,6 +172,7 @@ test("rejecting a proposal records its reason", async () => {
     status: "REJECTED",
     reviewer: sam,
     reason: "The connection is supported by the evidence.",
+    seen: false,
   }]);
 
   expect(await contributing._pending({ target })).toEqual([]);
@@ -268,5 +272,79 @@ test("simultaneous decisions allow only one winner", async () => {
   const [stored] = await contributing._proposal({ proposal });
   expect(["ACCEPTED", "REJECTED"]).toContain(stored?.status);
 });
+
+
+test("only the proposer can acknowledge a reviewed proposal", async () => {
+  const { contributing } = await setup();
+  const target = "notification-graph" as Graph;
+
+  const { proposal } = await contributing.propose({
+    user: maya,
+    target,
+    change: "Add a source",
+  });
+
+  expect(await contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({ status: "PENDING", seen: false }),
+  ]);
+
+  // Pending proposals cannot be acknowledged.
+  await expect(
+    contributing.acknowledge({ proposal, user: maya }),
+  ).rejects.toThrow();
+
+  await contributing.reject({
+    proposal,
+    reviewer: sam,
+    reason: "Needs more evidence",
+  });
+
+  expect(await contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({ status: "REJECTED", seen: false }),
+  ]);
+
+  // Another user cannot acknowledge the author's decision.
+  await expect(
+    contributing.acknowledge({ proposal, user: sam }),
+  ).rejects.toBeInstanceOf(NotProposer);
+
+  await contributing.acknowledge({ proposal, user: maya });
+
+  expect(await contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({ status: "REJECTED", seen: true }),
+  ]);
+
+  // Acknowledging twice succeeds.
+  await contributing.acknowledge({ proposal, user: maya });
+
+  expect(await contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({ seen: true }),
+  ]);
+});
+
+test("self-reviewed proposals are automatically seen", async () => {
+  const { contributing } = await setup();
+  const target = "self-review-graph" as Graph;
+
+  const { proposal } = await contributing.propose({
+    user: maya,
+    target,
+    change: "Add a note",
+  });
+
+  await contributing.accept({
+    proposal,
+    reviewer: maya,
+  });
+
+  expect(await contributing._proposal({ proposal })).toEqual([
+    expect.objectContaining({
+      status: "ACCEPTED",
+      reviewer: maya,
+      seen: true,
+    }),
+  ]);
+});
+
 
 });

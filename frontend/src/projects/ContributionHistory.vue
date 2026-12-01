@@ -15,7 +15,7 @@ type HistoryProposal =
   GrabbitHoleWireHttp["/projects/contributions/history"]["output"]["proposals"][number];
 
 type Status = "PENDING" | "ACCEPTED" | "REJECTED";
-type Filter = Status | "ALL";
+type Filter = Status | "ALL" | "UNREAD";
 
 const props = defineProps<{
   proposals: HistoryProposal[];
@@ -30,25 +30,32 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   withdraw: [proposal: ProposalId];
+  acknowledge: [proposal: ProposalId];
 }>();
 
-const filter = ref<Filter>("PENDING");
+
+const filter = ref<Filter>("ALL");
+
 
 watch(
   () => props.mode,
-  (mode) => {
-    filter.value = mode === "mine" ? "PENDING" : "ALL";
+  () => {
+    filter.value = "ALL";
   },
-  { immediate: true },
 );
 
+
 const filters = computed<{ value: Filter; label: string }[]>(() =>
-  props.mode === "mine"
-    ? [
-        { value: "PENDING", label: "Pending" },
-        { value: "ACCEPTED", label: "Accepted" },
-        { value: "REJECTED", label: "Rejected" },
-      ]
+  
+props.mode === "mine"
+  ? [
+      { value: "ALL", label: "All" },
+      { value: "UNREAD", label: "Unread" },
+      { value: "PENDING", label: "Pending" },
+      { value: "ACCEPTED", label: "Accepted" },
+      { value: "REJECTED", label: "Rejected" },
+    ]
+
     : [
         { value: "ALL", label: "All" },
         { value: "ACCEPTED", label: "Accepted" },
@@ -74,7 +81,18 @@ const visible = computed(() =>
       return false;
     }
 
-    return filter.value === "ALL" || proposal.status === filter.value;
+    
+if (filter.value === "UNREAD") {
+  return (
+    props.mode === "mine" &&
+    !proposal.seen &&
+    (proposal.status === "ACCEPTED" ||
+      proposal.status === "REJECTED")
+  );
+}
+
+return filter.value === "ALL" || proposal.status === filter.value;
+
   }),
 );
 
@@ -121,10 +139,17 @@ function confirmWithdraw() {
       {{ error }}
     </p>
 
-    <p v-else-if="visible.length === 0" class="message empty">
-      No {{ filter === "ALL" ? "" : filter.toLowerCase() + " " }}contributions
-      to display.
-    </p>
+    
+<p v-else-if="visible.length === 0" class="message empty">
+  <template v-if="filter === 'UNREAD'">
+    You're all caught up! No unread review decisions.
+  </template>
+  <template v-else>
+    No {{ filter === "ALL" ? "" : filter.toLowerCase() + " " }}
+    contributions to display.
+  </template>
+</p>
+
 
     <ul v-else class="entries">
       <li
@@ -136,6 +161,21 @@ function confirmWithdraw() {
           <span class="badge status" :class="proposal.status.toLowerCase()">
             {{ proposal.status.toLowerCase() }}
           </span>
+
+
+<span
+  v-if="
+    mode === 'mine' &&
+    proposal.proposer === currentUser &&
+    !proposal.seen &&
+    (proposal.status === 'ACCEPTED' ||
+      proposal.status === 'REJECTED')
+  "
+  class="badge new-decision"
+>
+  New
+</span>
+
 
           <span class="author">
             Proposed by {{ proposal.proposerName }}
@@ -182,6 +222,28 @@ function confirmWithdraw() {
             Withdraw proposal
           </button>
         </div>
+
+
+<div
+  v-if="
+    mode === 'mine' &&
+    proposal.proposer === currentUser &&
+    !proposal.seen &&
+    (proposal.status === 'ACCEPTED' ||
+      proposal.status === 'REJECTED')
+  "
+  class="actions"
+>
+  <button
+    type="button"
+    class="button small"
+    :disabled="busy"
+    @click="emit('acknowledge', proposal.proposal)"
+  >
+    Mark as seen
+  </button>
+</div>
+
       </li>
     </ul>
 
@@ -279,6 +341,13 @@ function confirmWithdraw() {
 .detail {
   margin-top: 4px;
   font-size: var(--text-xs);
+}
+
+
+.new-decision {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-weight: var(--weight-semibold);
 }
 
 .feedback {

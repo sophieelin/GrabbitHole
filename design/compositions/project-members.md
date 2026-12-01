@@ -13,9 +13,24 @@ An authorized reviewer can see [all proposals for the project](former:all propos
 
 A project member who is not a reviewer can see only [proposals they authored](former:proposal history for (target) by (user)). This ensures that members cannot access other users' proposal histories or rejection reasons.
 
-Each history entry contains the proposal identifier, proposer, proposer username, proposed change, status, reviewer identifier, and rejection reason. For proposals without a reviewer or reason, those fields are empty.
+
+Each history entry contains the proposal identifier, proposer, proposer username, proposed change, status, reviewer identifier, rejection reason, and whether the review decision has been seen by its author. For proposals without a reviewer or reason, those fields are empty. Older proposals without acknowledgment state are treated as already seen. For proposals without a reviewer or reason, those fields are empty.
 
 A caller who is not a project member receives `FORBIDDEN`. An unknown project receives `PROJECT_NOT_FOUND`. A caller who is not signed in receives `NOT_SIGNED_IN`.
+
+
+## Contribution notifications
+
+A signed-in proposal author can [acknowledge a reviewed contribution](reaction:projectMembers.AcknowledgeContribution) to mark its review decision as seen.
+
+The proposal must belong to the specified project and have status ACCEPTED or REJECTED. Only the original proposer may acknowledge the decision. Acknowledging an already-seen decision succeeds without changing the proposal.
+
+A user attempting to acknowledge another author's proposal receives `FORBIDDEN`. A pending or withdrawn proposal receives `PROPOSAL_NOT_DECIDED`. An unknown proposal receives `PROPOSAL_NOT_FOUND`.
+
+A caller who is not a project member receives `FORBIDDEN`. An unknown project receives `PROJECT_NOT_FOUND`. A caller who is not signed in receives `NOT_SIGNED_IN`.
+
+Acknowledgment does not remove the proposal from contribution history or change its review status.
+
 
 ## Invitations and permissions
 
@@ -27,6 +42,7 @@ The owner [lets a member review](reaction:projectMembers.GrantReviewer), [stops 
 projectMembers.ListMembers at /projects/members
 projectMembers.ListPendingProposals at /projects/contributions/pending
 projectMembers.ListContributionHistory at /projects/contributions/history
+projectMembers.AcknowledgeContribution at /projects/contributions/acknowledge
 projectMembers.Invite at /projects/invite
 projectMembers.ListMyInvitations at /invitations/mine
 projectMembers.AcceptInvitation at /invitations/accept

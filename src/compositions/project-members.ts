@@ -32,7 +32,7 @@ const AllProposalHistory = former(
   "all proposal history for (target)",
   (
     { target },
-    { proposal, proposer, proposerName, change, status, reviewer, reason },
+    { proposal, proposer, proposerName, change, status, reviewer, reason, seen },
   ) =>
     each(
       Contributing._proposals({ target }).is({
@@ -42,6 +42,7 @@ const AllProposalHistory = former(
         status,
         reviewer,
         reason,
+        seen,
       }),
     )
       .where(
@@ -57,6 +58,7 @@ const AllProposalHistory = former(
         status,
         reviewer,
         reason,
+        seen,
       }),
 );
 
@@ -65,7 +67,7 @@ const MyProposalHistory = former(
   "proposal history for (target) by (user)",
   (
     { target, user },
-    { proposal, proposerName, change, status, reviewer, reason },
+    { proposal, proposerName, change, status, reviewer, reason, seen },
   ) =>
     each(
       Contributing._proposals({ target }).is({
@@ -75,6 +77,7 @@ const MyProposalHistory = former(
         status,
         reviewer,
         reason,
+        seen,
       }),
     )
       .where(
@@ -90,6 +93,7 @@ const MyProposalHistory = former(
         status,
         reviewer,
         reason,
+        seen,
       }),
 );
 
@@ -220,6 +224,132 @@ const ListContributionHistory = endpoint(
       ),
   { validators: { input: textInput } },
 );
+
+
+/**
+ * A proposer acknowledges a review decision on their contribution.
+ * Only the original proposer may acknowledge an accepted or rejected proposal.
+ */
+const AcknowledgeContribution = endpoint(
+  "/projects/contributions/acknowledge",
+  ({ session, project, proposal, user, target }) =>
+    receive({ session, project, proposal })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+            status: "ACCEPTED",
+          }),
+        )
+          .then(
+            Contributing.acknowledge({ proposal, user }).responds({}),
+          )
+          .then(respond({}))
+          .named("accepted"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+            status: "REJECTED",
+          }),
+        )
+          .then(
+            Contributing.acknowledge({ proposal, user }).responds({}),
+          )
+          .then(respond({}))
+          .named("rejected"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+          Contributing._proposal({ proposal }).is({
+            target,
+          }),
+          no(
+            Contributing._proposal({ proposal }).is({
+              proposer: user,
+            }),
+          ),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notAuthor"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+            status: "PENDING",
+          }),
+        )
+          .then(respond({ error: "PROPOSAL_NOT_DECIDED" }))
+          .named("pending"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({
+            item: target,
+          }),
+          Contributing._proposal({ proposal }).is({
+            proposer: user,
+            target,
+            status: "WITHDRAWN",
+          }),
+        )
+          .then(respond({ error: "PROPOSAL_NOT_DECIDED" }))
+          .named("withdrawn"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: false,
+          }),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+        where(no(Collaborating._project({ project })))
+          .then(respond({ error: "PROJECT_NOT_FOUND" }))
+          .named("unknownProject"),
+
+        where(
+          Collaborating._canView({ project, user }).is({
+            allowed: true,
+          }),
+          Collaborating._getItem({ project }).is({}),
+          no(Contributing._proposal({ proposal })),
+        )
+          .then(respond({ error: "PROPOSAL_NOT_FOUND" }))
+          .named("unknownProposal"),
+      ),
+  { validators: { input: textInput } },
+);
+
 
 /** The project's owner invites a user by username. */
 const Invite = endpoint(
@@ -372,6 +502,7 @@ export const composition = {
   ListMembers,
   ListPendingProposals,
   ListContributionHistory,
+  AcknowledgeContribution,
   Invite,
   ListMyInvitations,
   AcceptInvitation,
