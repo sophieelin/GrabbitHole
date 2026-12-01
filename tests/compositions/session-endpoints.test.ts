@@ -269,6 +269,44 @@ describe("Connecting two pages of a session", () => {
   });
 });
 
+describe("Writing a note on a session's page", () => {
+  test("the owner's note is on the page, and comes into the project when the session is merged", async () => {
+    const { api, application, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+
+    ok(await api["/sessions/add-note"]({ session: researcher.session, browsingSession, url: ARTICLE, text: "Come back to this" }));
+
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.sources.map(({ url, notes }) => ({ url, notes: notes.map(({ text }) => text) }))).toEqual([
+      { url: ARTICLE, notes: ["Come back to this"] },
+    ]);
+
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman concrete" }));
+    const { proposal } = ok(await api["/projects/contributions/submit"]({ session: researcher.session, project, other: graph.graph }));
+    ok(await api["/projects/contributions/accept"]({ session: researcher.session, proposal }));
+    await application.whenIdle();
+    const merged = ok(await api["/projects/graph"]({ session: researcher.session, project })).graph;
+    expect(merged.sources.flatMap(({ notes }) => notes.map(({ text }) => text))).toEqual(["Come back to this"]);
+  });
+
+  test("a page not in the graph is not found, and only the owner can write a note", async () => {
+    const { api, application, researcher, other, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+    const note = (session: typeof researcher.session, url: string) =>
+      api["/sessions/add-note"]({ session, browsingSession, url, text: "A note" });
+
+    expect(await note(researcher.session, PAPER)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await note(other.session, ARTICLE)).toEqual({ error: "FORBIDDEN" });
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.sources.flatMap(({ notes }) => notes)).toEqual([]);
+  });
+});
+
 describe("Removing a connection from a session", () => {
   /** Starts a session where the researcher followed a link from the article to the museum. */
   async function linked() {

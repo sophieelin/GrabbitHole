@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import GraphCanvas from "../graph/GraphCanvas.vue";
@@ -18,8 +18,8 @@ type ConnectionId = Connection["connection"];
  * One saved browsing session, reviewed on its own before it reaches a project. Its graph is drawn
  * by the same canvas as a project's, along the paths taken. Clicking a page shows where it came
  * from and where it leads: a connection can be removed, a new one added by clicking "Connect to…"
- * and then the other page, and the page itself removed. These edits change only the session's own
- * graph. When it looks right, it is proposed to one of the user's projects, or to a new one.
+ * and then the other page, and the page itself removed, and notes can be written on it. These edits
+ * change only the session's own graph, and its notes go with it when it is proposed. When it looks right, it is proposed to one of the user's projects, or to a new one.
  */
 /** `project`, when given, is the project the session was saved into: it is proposed there only. */
 const props = defineProps<{ session: string; project?: string }>();
@@ -100,6 +100,15 @@ function removeConnection(connection: ConnectionId) {
   void edit(() => call("/sessions/remove-connection", api.sessions["remove-connection"]({ browsingSession, connection })));
 }
 
+/** The note being written on the selected page. Merging the session brings its notes into the project. */
+const noteDraft = ref("");
+function addNote(source: Source) {
+  const text = noteDraft.value.trim();
+  if (text === "") return;
+  noteDraft.value = "";
+  void edit(() => call("/sessions/add-note", api.sessions["add-note"]({ browsingSession, url: source.url, text })));
+}
+
 function removePage(source: Source) {
   if (!window.confirm(`Remove “${nameOf(source)}” from this session? Its connections go too.`)) return;
   selectedId.value = null;
@@ -114,21 +123,11 @@ function removePage(source: Source) {
 const NEW = "new";
 const target = ref<ProjectId | typeof NEW>(NEW);
 
-/** Whether each project the user looked at has them as its only member; absent until known. */
-const soloIn = ref(new Map<ProjectId, boolean>());
+/** Whether the user is the project's only member. */
 async function isSolo(project: ProjectId): Promise<boolean> {
-  const known = soloIn.value.get(project);
-  if (known !== undefined) return known;
   const result = await call("/projects/members", api.projects.members({ project }));
-  const solo = !("failed" in result) && result.members.length === 1;
-  soloIn.value.set(project, solo);
-  return solo;
+  return !("failed" in result) && result.members.length === 1;
 }
-watch(target, (project) => {
-  if (project !== NEW) void isSolo(project);
-});
-/** Whether proposing to the chosen project adds the session straight to its graph. */
-const direct = computed(() => target.value === NEW || soloIn.value.get(target.value) === true);
 const newName = ref("");
 const proposed = ref<{ project: ProjectId; name: string; merged: boolean } | null>(null);
 const savedInto = computed(() => (props.project ? (projects.value.find((row) => row.project === props.project) ?? null) : null));
@@ -223,6 +222,16 @@ async function propose() {
             </li>
           </ul>
 
+          <h4>Notes</h4>
+          <p v-if="selected.notes.length === 0" class="quiet">No notes yet. They go with the session when it is proposed.</p>
+          <ul v-else class="notes">
+            <li v-for="note in selected.notes" :key="note.note">{{ note.text }}</li>
+          </ul>
+          <form class="add-note" @submit.prevent="addNote(selected)">
+            <textarea v-model="noteDraft" rows="2" maxlength="2000" placeholder="Write a note about this page" aria-label="New note"></textarea>
+            <button type="submit" class="button outline" :disabled="busy || noteDraft.trim() === ''">Add note</button>
+          </form>
+
           <div class="page-actions">
             <button type="button" class="button outline" :disabled="busy || graph.sources.length < 2" @click="connectingFrom = selected">
               <Icon name="plus" :size="16" />Connect to…
@@ -249,10 +258,8 @@ async function propose() {
         <p class="quiet">This session is still recording. Save it in the extension, then propose it here.</p>
       </template>
       <form v-else-if="project" class="propose-form" @submit.prevent="propose">
-        <p v-if="direct" class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. You're its only member, so it goes straight into the project's graph.</p>
-        <p v-else class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. Propose it so a reviewer can add it to the project's graph.</p>
-        <button v-if="direct" type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Adding…" : "Add to this project" }}</button>
-        <button v-else type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose to this project" }}</button>
+        <p class="into">Saved in <strong>{{ savedInto?.name ?? "this project" }}</strong>. Propose it so a reviewer can add it to the project's graph.</p>
+        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose to this project" }}</button>
       </form>
       <form v-else class="propose-form" @submit.prevent="propose">
         <label class="field">
@@ -266,7 +273,7 @@ async function propose() {
           New project's name
           <input v-model="newName" type="text" maxlength="80" placeholder="What are you researching?" autocomplete="off" />
         </label>
-        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? (direct ? "Adding…" : "Proposing…") : direct ? "Add" : "Propose" }}</button>
+        <button type="submit" class="button primary" :disabled="!canPropose">{{ busy ? "Proposing…" : "Propose" }}</button>
       </form>
     </footer>
   </Dialog>
@@ -367,6 +374,43 @@ h4 {
   flex: none;
   width: 26px;
   height: 26px;
+}
+.notes {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.notes li {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-page);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.add-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.add-note textarea {
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+.add-note textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+.add-note .button {
+  align-self: flex-start;
 }
 .page-actions {
   display: flex;

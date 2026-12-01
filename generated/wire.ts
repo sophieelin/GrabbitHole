@@ -478,6 +478,18 @@ export type GrabbitHoleWire = {
     output: Record<string, never>;
     error: { error: AppWideError | "CONNECTION_EXISTS" | "FORBIDDEN" | "GRAPH_NOT_FOUND" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_IN_GRAPH" };
   };
+  "/sessions/add-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>[0], ["text"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>>, ["note"]>>;
+    };
+    error: { error: AppWideError | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_FOUND" };
+  };
   "/sessions/graph": {
     input: {
       "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
@@ -1020,6 +1032,17 @@ export type GrabbitHoleWireHttp = {
     };
     output: Record<string, never>;
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/sessions/add-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>[0], ["text"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>>, ["note"]>>;
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/sessions/graph": {
     input: {

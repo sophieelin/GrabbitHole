@@ -26,6 +26,8 @@ The owner can also [connect two of the session's pages](reaction:sessioning.brow
 
 The owner can [remove a connection](reaction:sessioning.browsing.RemoveConnection) from the session's graph with `DiscoveryLinking.removeConnection`, which leaves both of its pages in the graph. The connection is named by its id, as [the session's graph](reaction:sessioning.browsing.GetSessionGraph) gives it, and one that is not in the session's graph is refused by DiscoveryLinking with `CONNECTION_NOT_IN_GRAPH`, so no other graph's connection can be removed here. The owner check is the same as for recording.
 
+The owner can [write a note on one of the session's pages](reaction:sessioning.browsing.AddNote) while reviewing it, before proposing. The page is named by its `url`, found with `DiscoveryLinking._sourceByUrl`, and the note is added with `DiscoveryLinking.addNoteToSource`, credited to the owner. The note belongs to the session's graph, so when the session is proposed and accepted, merging the graph brings the note into the project's graph. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`. The owner check is the same as for recording.
+
 The owner [saves a session into a project](reaction:sessioning.browsing.SaveToProject) with `Sessioning.fileSession`, so it can be reviewed and proposed from that project later. Saving only files it there; the project's graph does not change until the session is proposed and accepted. The caller must be a member of the project, as `Collaborating._canView` gives it: anyone else gets `FORBIDDEN`, and an unknown project gets `PROJECT_NOT_FOUND`. Saving it again into another project moves it. The owner check on the session is the same as for recording.
 
 The owner [names a session](reaction:sessioning.browsing.NameSession) with `Sessioning.nameSession`, while it records or after it stops, so they can find it again later. Sessioning refuses an empty name with `EMPTY_NAME`. The owner check is the same as for recording: anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`.
@@ -45,6 +47,7 @@ sessioning.browsing.SaveToProject at /sessions/save-to
 sessioning.browsing.RemovePage at /sessions/remove-page
 sessioning.browsing.AddConnection at /sessions/add-connection
 sessioning.browsing.RemoveConnection at /sessions/remove-connection
+sessioning.browsing.AddNote at /sessions/add-note
 sessioning.browsing.ListSessions at /sessions/list
 sessioning.browsing.ListProjectSessions at /projects/sessions
 sessioning.browsing.GetSessionGraph at /sessions/graph

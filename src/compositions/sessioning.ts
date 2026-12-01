@@ -451,7 +451,55 @@ const GetSessionGraph = endpoint(
   { validators: { input: textInput } },
 );
 
+/**
+ * The session's owner writes a note on one of the session's pages while reviewing it, before it is
+ * proposed. The note is the session graph's own, so merging the graph brings it into the project.
+ */
+const AddNote = endpoint(
+  "/sessions/add-note",
+  ({ session, user, browsingSession, url, text, graph, source, note }) =>
+    receive({ session, browsingSession, url, text })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._sourceByUrl({ graph, url }).is({ source }),
+        )
+          .then(DiscoveryLinking.addNoteToSource({ source, author: user, text }).responds({ note }))
+          .then(respond({ note }))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          no(DiscoveryLinking._sourceByUrl({ graph, url })),
+        )
+          .then(respond({ error: "PAGE_NOT_FOUND" }))
+          .named("notInGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, ListSessions, ListProjectSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, ListSessions, ListProjectSessions, GetSessionGraph },
 };
