@@ -163,6 +163,22 @@ const noted = computed(() => graph.value?.sources.some(({ notes }) => notes.leng
 const myId = computed(() => people.value?.members.find(({ username }) => username === me.value?.username)?.user ?? null);
 const isOwner = computed(() => myId.value !== null && myId.value === people.value?.owner);
 const canReview = computed(() => myId.value !== null && (people.value?.reviewers.includes(myId.value) ?? false));
+/** Whether the user is the project's only member, so their proposals need nobody else's review. */
+const alone = computed(() => people.value?.members.length === 1 && canReview.value);
+
+/**
+ * Applies the user's own proposals when nobody else could review them. Returns the sentence to
+ * show for any that could not be accepted; those stay pending, to be accepted from the list.
+ */
+async function acceptOwn(proposals: ProposalId[]): Promise<string> {
+  let reason = "";
+  for (const proposal of proposals) {
+    const result = await call("/projects/contributions/accept", api.projects.contributions.accept({ proposal }));
+    if ("failed" in result) reason = result.failed;
+  }
+  await Promise.all([loadGraph(), loadGroups()]);
+  return reason;
+}
 /** What a stored change says about a source removal: its source and batch, if it is one. */
 function removalIn(change: string): { source: string; batch: string | null } | null {
   try {
@@ -356,14 +372,20 @@ async function propose(path: string, request: Promise<{ proposal: ProposalId } |
   refusal.value = "";
   clearNotice();
   const result = await call(path, request);
-  busy.value = false;
   if ("failed" in result) refusal.value = result.failed;
-  else {
+  else if (alone.value) {
+    const reason = await acceptOwn([result.proposal]);
+    if (reason) refusal.value = reason;
+    else showNotice("Done. The graph is updated.");
+    await loadPending();
+    await loadHistory();
+  } else {
     showNotice("Proposal submitted. A reviewer will review your changes.");
     await loadPending();
     await loadHistory(); 
 
   }
+  busy.value = false;
 }
 
 function proposeNote(text: string) {
@@ -446,6 +468,7 @@ async function confirmRemoval() {
   let failed = 0;
   let reason = "";
   const proposedIds: SourceId[] = [];
+  const proposals: ProposalId[] = [];
   for (const source of sources) {
     const result = await call(
       "/projects/contributions/submit-source-removal-in-batch",
@@ -454,8 +477,14 @@ async function confirmRemoval() {
     if ("failed" in result) {
       failed += 1;
       reason = result.failed;
-    } else proposedIds.push(source);
+    } else {
+      proposedIds.push(source);
+      proposals.push(result.proposal);
+    }
   }
+  const applied = alone.value && proposals.length > 0;
+  // Any removal that could not be applied stays pending, and the reason is shown like a failure.
+  const refused = applied ? await acceptOwn(proposals) : "";
   busy.value = false;
   // Proposed sources (and ones already waiting for review) leave the selection; failures stay picked to
   // retry, and if nothing could be proposed the selection is kept as it was.
@@ -464,12 +493,17 @@ async function confirmRemoval() {
   await loadHistory();
   const proposed = sources.length - failed;
   const message =
-    failed > 0
+    refused
+      ? `Some removals are waiting in the proposals list. ${refused}`
+      : failed > 0
       ? `Proposed removing ${proposed} of ${sources.length} sources. ${reason}`
-      : `Proposed removing ${sourcesWord(proposed)}. A reviewer decides each one.`;
+      : applied
+        ? `Removed ${sourcesWord(proposed)}.`
+        : `Proposed removing ${sourcesWord(proposed)}. A reviewer decides each one.`;
   // Shown once: in the selection toolbar while selecting (where the action was taken), otherwise in the bar below the graph.
-  if (selecting.value) say(message, failed > 0);
-  else if (failed > 0) refusal.value = message;
+  const bad = failed > 0 || refused !== "";
+  if (selecting.value) say(message, bad);
+  else if (bad) refusal.value = message;
   else showNotice(message);
 }
 function proposeRemoval() {
