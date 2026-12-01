@@ -4,7 +4,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { shortName } from "./labels.ts";
 import { copySourceUrl, openSource, webAddress } from "./sourceActions.ts";
 import Icon from "../reusable/ui/Icon.vue";
-import type { GroupId, GroupStyle, ResearchGraph, Source, SourceId } from "./types.ts";
+import type { Connection, GroupId, GroupStyle, ResearchGraph, Source, SourceId } from "./types.ts";
+
+type ConnectionId = Connection["connection"];
 
 /**
  * Draws a research graph in one of two views. Each source is a pill with its name, in its group's
@@ -33,6 +35,7 @@ import type { GroupId, GroupStyle, ResearchGraph, Source, SourceId } from "./typ
 const props = defineProps<{
   graph: ResearchGraph;
   selected: SourceId | null;
+  selectedConnection: ConnectionId | null;
   /** The groups in the order they were made. */
   groups: GroupStyle[];
   /** The group each grouped source is in. */
@@ -50,6 +53,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   select: [source: SourceId | null];
+  selectConnection: [connection: ConnectionId];
   switch: [source: SourceId];
   /** Pick a source, or put it back, in selection mode. */
   toggle: [source: SourceId];
@@ -316,18 +320,53 @@ function across(from: Pill, to: Pill): string {
 }
 
 /** The selected source and every source one link away from it. */
+
+const activeConnection = computed(() =>
+  props.graph.connections.find(
+    (row) => row.connection === props.selectedConnection,
+  ) ?? null,
+);
+
 const near = computed(() => {
   const found = new Set<SourceId>();
+
+  if (activeConnection.value !== null) {
+    found.add(activeConnection.value.source);
+    found.add(activeConnection.value.destination);
+    return found;
+  }
+
   if (props.selected === null) return found;
+
   found.add(props.selected);
+
   for (const { source, destination } of props.graph.connections) {
     if (source === props.selected) found.add(destination);
     if (destination === props.selected) found.add(source);
   }
+
   return found;
 });
-const touches = (connection: { source: SourceId; destination: SourceId }) =>
-  props.selected !== null && (connection.source === props.selected || connection.destination === props.selected);
+
+const touches = (connection: {
+  source: SourceId;
+  destination: SourceId;
+}) =>
+  props.selected !== null &&
+  (connection.source === props.selected ||
+    connection.destination === props.selected);
+
+const connectionActive = (connection: Connection) =>
+  props.selectedConnection === connection.connection;
+
+const hasSelection = computed(
+  () => props.selected !== null || props.selectedConnection !== null,
+);
+
+const connectionHighlighted = (connection: Connection) =>
+  connectionActive(connection) ||
+  (props.selectedConnection === null && touches(connection));
+
 const markerColors = computed(() => [...new Set([GREY, INK, ...props.groups.map(({ color }) => color)])]);
 const markerId = (color: string) => `arrow-${color.replace("#", "")}`;
 
@@ -626,14 +665,29 @@ function onWheel(event: WheelEvent) {
 
 let drag: { x: number; y: number; moved: boolean } | null = null;
 const dragging = ref(false);
+
 function onPointerDown(event: PointerEvent) {
-  const target = event.target as HTMLElement;
-  if (target.closest(".pill, .context-menu, .group-more")) return;
-  // A right-click on a group's heading opens its menu; it does not drag or clear the selection.
+  const target = event.target as Element;
+
+  if (
+    target.closest(
+      ".pill, .context-menu, .group-more, .connection-hit"
+    )
+  ) {
+    return;
+  }
+
   if (event.button !== 0 && target.closest(".label")) return;
-  drag = { x: event.clientX, y: event.clientY, moved: false };
+
+  drag = {
+    x: event.clientX,
+    y: event.clientY,
+    moved: false,
+  };
+
   viewport.value?.setPointerCapture(event.pointerId);
 }
+
 function onPointerMove(event: PointerEvent) {
   if (drag === null) return;
   const dx = event.clientX - drag.x;
@@ -705,28 +759,79 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
     @pointercancel="onPointerUp"
   >
     <div class="stage" :style="{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, width: `${layout.width}px`, height: `${layout.height}px` }">
-      <svg class="links" :width="layout.width" :height="layout.height" aria-hidden="true">
+     <svg class="links" :width="layout.width" :height="layout.height">
         <defs>
           <marker v-for="color in markerColors" :id="markerId(color)" :key="color" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
             <path d="M1,1.5 L9,5 L1,8.5 Z" :fill="color" />
           </marker>
         </defs>
-        <template v-for="link in layout.links" :key="link.connection.connection">
-          <path
-            v-if="link.within || touches(link.connection)"
-            :d="link.path"
-            :stroke="touches(link.connection) ? INK : link.color"
-            :class="{ hot: touches(link.connection), faded: selected !== null && !touches(link.connection) }"
-            :marker-end="selected !== null && !touches(link.connection) ? undefined : `url(#${markerId(touches(link.connection) ? INK : link.color)})`"
-          />
-        </template>
+        
+<template
+  v-for="link in layout.links"
+  :key="link.connection.connection"
+>
+  <g
+    v-if="
+      link.within ||
+      touches(link.connection) ||
+      connectionActive(link.connection)
+    "
+    class="connection-edge"
+    :class="{
+      active: connectionActive(link.connection),
+      faded:
+        hasSelection &&
+        !connectionHighlighted(link.connection),
+      disabled: selecting,
+    }"
+  >
+    <!-- Visible connection arrow -->
+   
+<!-- Visible connection arrow -->
+<path
+  class="connection-line"
+  :d="link.path"
+  :stroke="
+    connectionHighlighted(link.connection)
+      ? INK
+      : link.color
+  "
+  :marker-end="
+    hasSelection && !connectionHighlighted(link.connection)
+      ? undefined
+      : `url(#${markerId(
+          connectionHighlighted(link.connection)
+            ? INK
+            : link.color
+        )})`
+  "
+/>
+
+
+    <!-- Wider invisible hit area -->
+    <path
+      class="connection-hit"
+      :d="link.path"
+      stroke="transparent"
+      stroke-width="18"
+      fill="none"
+      :style="{
+        pointerEvents: selecting ? 'none' : 'stroke',
+      }"
+      @click.stop="
+        emit('selectConnection', link.connection.connection)
+      "
+    />
+  </g>
+</template>
+
       </svg>
       <template v-if="layout.showLabels">
         <p
           v-for="cluster in layout.clusters"
           :key="cluster.key"
           class="label"
-          :class="{ faded: selected !== null && !cluster.pills.some((pill) => near.has(pill.source.source)), grouped: cluster.key !== '' }"
+          :class="{ faded: hasSelection && !cluster.pills.some((pill) => near.has(pill.source.source)), grouped: cluster.key !== '' }"
           @contextmenu.prevent="openGroupMenu($event, cluster)"
           :style="{ left: `${cluster.x}px`, top: `${cluster.y}px`, color: cluster.ink }"
         >
@@ -758,7 +863,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
             arrived: pill.source.source === arrived,
             targeted: menu?.kind === 'source' && pill.source.source === menu.source,
             picked: selecting && picked.has(pill.source.source),
-            faded: selected !== null && !near.has(pill.source.source),
+            faded: hasSelection && !near.has(pill.source.source),
           }"
           :style="{
             left: `${pill.x - pill.width / 2}px`,
@@ -849,17 +954,48 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
   inset: 0;
   overflow: visible;
 }
-.links > path {
-  fill: none;
-  stroke-width: 1.5;
+
+.connection-edge {
   transition: opacity 0.15s;
 }
-.links > path.hot {
-  stroke-width: 2;
+
+.connection-line {
+  fill: none;
+  stroke-width: 1.5;
+  pointer-events: none;
 }
-.links > path.faded {
+
+
+.connection-edge.active .connection-line {
+  stroke: #55576b;
+  stroke-width: 3;
+  opacity: 1;
+}
+
+.connection-edge.active {
+  opacity: 1;
+}
+
+.connection-edge.faded {
   opacity: 0.14;
 }
+
+.connection-hit {
+  fill: none;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.connection-edge.disabled .connection-hit {
+  pointer-events: none;
+}
+
+
+.connection-edge:not(.disabled):not(.active):hover .connection-line {
+  stroke-width: 2.5;
+}
+
+
 /* A group's heading: its name in the group's color, the count beside it, and its "…" menu. */
 .label {
   position: absolute;
@@ -925,6 +1061,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
  */
 .pill {
   position: absolute;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;

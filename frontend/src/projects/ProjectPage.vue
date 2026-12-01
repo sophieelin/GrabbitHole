@@ -8,6 +8,7 @@ import { groupColor } from "../graph/groupColors.ts";
 import { titleOf } from "../graph/labels.ts";
 import { copySourceUrls } from "../graph/sourceActions.ts";
 import ContributionHistory from "./ContributionHistory.vue";
+import ConnectionPanel from "./ConnectionPanel.vue";
 import type {
   Group,
   GroupId,
@@ -51,6 +52,22 @@ const { me } = useSession();
 const graph = ref<ResearchGraph | null>(null);
 const loadRefusal = ref("");
 const selectedId = ref<SourceId | null>(null);
+
+type ConnectionId = ResearchGraph["connections"][number]["connection"];
+const selectedConnectionId = ref<ConnectionId | null>(null);
+
+function selectConnection(connection: ConnectionId) {
+  selectedId.value = null;
+  selectedConnectionId.value =
+    selectedConnectionId.value === connection ? null : connection;
+}
+
+function selectSource(source: SourceId | null) {
+  selectedConnectionId.value = null;
+  selectedId.value = source;
+}
+
+
 /** Which question the drawing answers: what we covered (by group) or how we got there (by path). */
 const mode = ref<"group" | "path">("group");
 /** Which section of the project is visible. */
@@ -61,6 +78,7 @@ const reviewSection = ref<"pending" | "history">("pending");
 
 /** Shows a source in the other view, selected, so it is easy to find there. */
 function switchView(source: SourceId | null = selectedId.value) {
+  selectedConnectionId.value = null;
   selectedId.value = source;
   mode.value = mode.value === "group" ? "path" : "group";
 }
@@ -132,6 +150,14 @@ const groupOf = computed(() => {
 const canvas = ref<InstanceType<typeof GraphCanvas> | null>(null);
 
 const selected = computed(() => graph.value?.sources.find(({ source }) => source === selectedId.value) ?? null);
+
+const selectedConnection = computed(
+  () =>
+    graph.value?.connections.find(
+      ({ connection }) => connection === selectedConnectionId.value,
+    ) ?? null,
+);
+
 const noted = computed(() => graph.value?.sources.some(({ notes }) => notes.length > 0) ?? false);
 const myId = computed(() => people.value?.members.find(({ username }) => username === me.value?.username)?.user ?? null);
 const isOwner = computed(() => myId.value !== null && myId.value === people.value?.owner);
@@ -360,7 +386,6 @@ function proposeNoteEdit(note: Note, text: string) {
 }
 
 
-type ConnectionId = ResearchGraph["connections"][number]["connection"];
 
 function proposeConnectionRemoval(connection: ConnectionId) {
   void propose(
@@ -468,6 +493,7 @@ const sourcesWord = (count: number) => `${count} ${count === 1 ? "source" : "sou
 
 /** Starts picking, with the source that was selected already picked, so nothing is lost. */
 function startSelecting() {
+  selectedConnectionId.value = null;
   picked.value = new Set(selectedId.value === null ? [] : [selectedId.value]);
   selectedId.value = null;
   selectionStatus.value = null;
@@ -695,6 +721,11 @@ function addsExistingLink(proposal: ProposalId) {
   }
 }
 
+function viewConnection(connection: ConnectionId) {
+  selectedId.value = null;
+  selectedConnectionId.value = connection;
+}
+
 
 async function withdrawProposal(proposal: ProposalId) {
   busy.value = true;
@@ -878,12 +909,14 @@ if (failures.length > 0) {
             ref="canvas"
             :graph="graph"
             :selected="selectedId"
+            :selected-connection="selectedConnectionId"
             :groups="groupStyles"
             :group-of="groupOf"
             :mode="mode"
             :selecting="selecting"
             :picked="picked"
-            @select="selectedId = $event"
+            @select="selectSource"
+            @select-connection="selectConnection"
             @switch="switchView"
             @toggle="togglePick"
             @propose-removal="askRemoval"
@@ -970,26 +1003,41 @@ if (failures.length > 0) {
           </p>
         </div>
         <SourcePanel
-          v-if="selected"
+          v-if="selected && selectedConnection === null"
           :graph="graph"
           :source="selected"
           :busy="busy"
           :groups="groupStyles"
           :group="groupOf.get(selected.source) ?? null"
           :mode="mode"
-          :current-user="me?.user ?? null"
+          :current-user="myId"
           @switch-view="switchView()"
           @set-group="setGroup"
           @new-group="newGroupForSelected"
-          @select="selectedId = $event"
+          @select="selectSource"
           @close="selectedId = null"
           @propose-note="proposeNote"
           @propose-note-removal="proposeNoteRemoval"
           @propose-removal="proposeRemoval"
           @propose-note-edit="proposeNoteEdit"
-          @propose-connection-note="proposeConnectionNote"
-          @propose-connection-removal="proposeConnectionRemoval"
+          @view-connection="viewConnection"
         />
+
+
+<ConnectionPanel
+  v-if="selectedConnection"
+  :graph="graph"
+  :connection="selectedConnection"
+  :busy="busy"
+  :current-user="myId"
+  @close="selectedConnectionId = null"
+  @select-source="selectSource"
+  @propose-note="proposeConnectionNote"
+  @propose-note-edit="proposeNoteEdit"
+  @propose-note-removal="proposeNoteRemoval"
+  @propose-removal="proposeConnectionRemoval"
+/>
+
       </div>
       
 <p

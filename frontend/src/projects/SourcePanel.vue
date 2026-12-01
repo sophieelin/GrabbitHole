@@ -27,8 +27,7 @@ const emit = defineEmits<{
   proposeNoteEdit: [note: Note, text: string];
   proposeNoteRemoval: [note: Note];
   proposeRemoval: [];
-  proposeConnectionRemoval: [connection: ConnectionId];
-  proposeConnectionNote: [connection: ConnectionId, text: string];
+  viewConnection: [connection: ConnectionId];
   switchView: [];
   setGroup: [group: GroupId | null];
   newGroup: [name: string];
@@ -81,29 +80,6 @@ const draft = ref("");
 const editingNote = ref<string | null>(null);
 const editDraft = ref("");
 
-const notingConnection = ref<ConnectionId | null>(null);
-
-const connectionDraft = ref("");
-
-function startConnectionNote(connection: ConnectionId) {
-  notingConnection.value = connection;
-  connectionDraft.value = "";
-}
-
-function cancelConnectionNote() {
-  notingConnection.value = null;
-  connectionDraft.value = "";
-}
-
-function submitConnectionNote() {
-  const connection = notingConnection.value;
-  const text = connectionDraft.value.trim();
-
-  if (connection === null || text === "") return;
-
-  emit("proposeConnectionNote", connection, text);
-  cancelConnectionNote();
-}
 
 
 function startEditing(note: Note) {
@@ -133,7 +109,6 @@ watch(
     draft.value = "";
     naming.value = false;
     cancelEditing();
-    cancelConnectionNote();
     clearTimeout(copyTimer);
     copyResult.value = null;
   },
@@ -258,252 +233,63 @@ function submitNote() {
       </form>
     </section>
 
-    <section v-if="reachedFrom.length">
-      <h3>Reached from</h3>
-      <ul class="links">
-        <li v-for="row in reachedFrom" :key="row.connection.connection">
-          <button type="button" class="text-button link" @click="emit('select', row.id)">{{ titleOf(row.url) }}</button>
-          
-<div
-  v-for="note in row.connection.notes"
-  :key="note.note"
-  class="connection-note"
->
-  <template v-if="editingNote === note.note">
-    <form class="add" @submit.prevent="submitNoteEdit(note)">
-      <textarea
-        v-model="editDraft"
-        rows="3"
-        maxlength="2000"
-        aria-label="Edit connection note"
-      ></textarea>
+    
+<section v-if="reachedFrom.length">
+  <h3>Reached from</h3>
 
+  <ul class="links">
+    <li
+      v-for="row in reachedFrom"
+      :key="row.connection.connection"
+      class="connection-row"
+    >
       <button
-        type="submit"
-        class="button small"
-        :disabled="
-          busy ||
-          editDraft.trim() === '' ||
-          editDraft.trim() === note.text
-        "
+        type="button"
+        class="text-button link"
+        @click="emit('select', row.id)"
       >
-        Propose edit
+        {{ titleOf(row.url) }}
       </button>
 
       <button
         type="button"
         class="text-button small"
-        @click="cancelEditing"
+        @click="emit('viewConnection', row.connection.connection)"
       >
-        Cancel
+        View connection
       </button>
-    </form>
-  </template>
+    </li>
+  </ul>
+</section>
 
-  <template v-else>
-    <p class="note">{{ note.text }}</p>
+<section v-if="ledTo.length">
+  <h3>Led to</h3>
 
-    <div class="connection-note-meta">
-      <span>{{ note.authorName }}</span>
-
-      <button
-        v-if="currentUser !== null && note.author === currentUser"
-        type="button"
-        class="text-button small"
-        :disabled="busy"
-        @click="startEditing(note)"
-      >
-        Edit
-      </button>
-
+  <ul class="links">
+    <li
+      v-for="row in ledTo"
+      :key="row.connection.connection"
+      class="connection-row"
+    >
       <button
         type="button"
-        class="text-button small"
-        :disabled="busy"
-        @click="emit('proposeNoteRemoval', note)"
+        class="text-button link"
+        @click="emit('select', row.id)"
       >
-        Propose removing
-      </button>
-    </div>
-  </template>
-</div>
-
-
-          <div class="connection-tools">
-            <button
-              type="button"
-              class="text-button small"
-              :disabled="busy"
-              @click="startConnectionNote(row.connection.connection)"
-            >
-              Add note
-            </button>
-
-            <button
-              type="button"
-              class="text-button small danger-link"
-              :disabled="busy"
-              @click="emit('proposeConnectionRemoval', row.connection.connection)"
-            >
-              Propose removing connection
-            </button>
-          </div>
-
-          <form
-            v-if="notingConnection === row.connection.connection"
-            class="add"
-            @submit.prevent="submitConnectionNote"
-          >
-            <textarea
-              v-model="connectionDraft"
-              rows="3"
-              maxlength="2000"
-              placeholder="Explain the relationship between these sources"
-              aria-label="Connection note"
-            ></textarea>
-
-            <button
-              type="submit"
-              class="button small"
-              :disabled="busy || connectionDraft.trim() === ''"
-            >
-              Propose note
-            </button>
-
-            <button
-              type="button"
-              class="text-button small"
-              @click="cancelConnectionNote"
-            >
-              Cancel
-            </button>
-          </form>
-        </li>
-      </ul>
-    </section>
-
-    <section v-if="ledTo.length">
-      <h3>Led to</h3>
-      <ul class="links">
-        <li v-for="row in ledTo" :key="row.connection.connection">
-          <button type="button" class="text-button link" @click="emit('select', row.id)">{{ titleOf(row.url) }}</button>
-          
-<div
-  v-for="note in row.connection.notes"
-  :key="note.note"
-  class="connection-note"
->
-  <template v-if="editingNote === note.note">
-    <form class="add" @submit.prevent="submitNoteEdit(note)">
-      <textarea
-        v-model="editDraft"
-        rows="3"
-        maxlength="2000"
-        aria-label="Edit connection note"
-      ></textarea>
-
-      <button
-        type="submit"
-        class="button small"
-        :disabled="
-          busy ||
-          editDraft.trim() === '' ||
-          editDraft.trim() === note.text
-        "
-      >
-        Propose edit
+        {{ titleOf(row.url) }}
       </button>
 
       <button
         type="button"
         class="text-button small"
-        @click="cancelEditing"
+        @click="emit('viewConnection', row.connection.connection)"
       >
-        Cancel
+        View connection
       </button>
-    </form>
-  </template>
+    </li>
+  </ul>
+</section>
 
-  <template v-else>
-    <p class="note">{{ note.text }}</p>
-
-    <div class="connection-note-meta">
-      <span>{{ note.authorName }}</span>
-
-      <button
-        v-if="currentUser !== null && note.author === currentUser"
-        type="button"
-        class="text-button small"
-        :disabled="busy"
-        @click="startEditing(note)"
-      >
-        Edit
-      </button>
-
-      <button
-        type="button"
-        class="text-button small"
-        :disabled="busy"
-        @click="emit('proposeNoteRemoval', note)"
-      >
-        Propose removing
-      </button>
-    </div>
-  </template>
-</div>
-
-          <div class="connection-tools">
-            <button
-              type="button"
-              class="text-button small"
-              :disabled="busy"
-              @click="startConnectionNote(row.connection.connection)"
-            >
-              Add note
-            </button>
-
-            <button
-              type="button"
-              class="text-button small danger-link"
-              :disabled="busy"
-              @click="emit('proposeConnectionRemoval', row.connection.connection)"
-            >
-              Propose removing connection
-            </button>
-          </div>
-
-          <form
-            v-if="notingConnection === row.connection.connection"
-            class="add"
-            @submit.prevent="submitConnectionNote"
-          >
-            <textarea
-              v-model="connectionDraft"
-              rows="3"
-              maxlength="2000"
-              placeholder="Explain the relationship between these sources"
-              aria-label="Connection note"
-            ></textarea>
-
-            <button
-              type="submit"
-              class="button small"
-              :disabled="busy || connectionDraft.trim() === ''"
-            >
-              Propose note
-            </button>
-
-            <button
-              type="button"
-              class="text-button small"
-              @click="cancelConnectionNote"
-            >
-              Cancel
-            </button>
-          </form>
-        </li>
-      </ul>
-    </section>
 
     <section v-if="source.contributors.length">
       <h3>Contributed by</h3>
@@ -727,27 +513,19 @@ textarea:focus {
   font-size: var(--text-sm);
   font-weight: 400;
 }
-.connection-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  margin-top: 6px;
-}
-.connection-note {
+
+.connection-row {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
-  margin-top: 8px;
 }
-.connection-note-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+
+.connection-row > .link {
+  text-align: left;
+  overflow-wrap: anywhere;
 }
+
 @media (max-width: 800px) {
   .panel {
     width: 100%;
