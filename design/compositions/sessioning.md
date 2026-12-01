@@ -22,12 +22,33 @@ When the researcher is done, the extension [stops the session](reaction:sessioni
 
 Before proposing a session, its owner can [remove a page from its graph](reaction:sessioning.browsing.RemovePage), so a personal or irrelevant page never reaches a project. The page is named by its `url`, found with `DiscoveryLinking._sourceByUrl`, and removed with `DiscoveryLinking.removeSource`, which also removes its connections and notes. This works while the session is recording or after it stops. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`. The owner check is the same as for recording: anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`. A later visit to the page that is recorded adds it to the graph again, as any new page is.
 
+The owner can also [connect two of the session's pages](reaction:sessioning.browsing.AddConnection) by hand, for a link between them that the browsing did not record. Both pages are named by URL, `sourceUrl` and `url`, found with `DiscoveryLinking._sourceByUrl`, and connected with `DiscoveryLinking.addConnection`, credited to the owner. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`, and a connection the graph already has is refused by DiscoveryLinking with `CONNECTION_EXISTS`. The owner check is the same as for recording.
+
+The owner can [remove a connection](reaction:sessioning.browsing.RemoveConnection) from the session's graph with `DiscoveryLinking.removeConnection`, which leaves both of its pages in the graph. The connection is named by its id, as [the session's graph](reaction:sessioning.browsing.GetSessionGraph) gives it, and one that is not in the session's graph is refused by DiscoveryLinking with `CONNECTION_NOT_IN_GRAPH`, so no other graph's connection can be removed here. The owner check is the same as for recording.
+
+The owner can [write a note on one of the session's pages](reaction:sessioning.browsing.AddNote) while reviewing it, before proposing. The page is named by its `url`, found with `DiscoveryLinking._sourceByUrl`, and the note is added with `DiscoveryLinking.addNoteToSource`, credited to the owner. The note belongs to the session's graph, so when the session is proposed and accepted, merging the graph brings the note into the project's graph. A URL that is not in the session's graph gets `PAGE_NOT_FOUND`. The owner check is the same as for recording.
+
+The owner [saves a session into a project](reaction:sessioning.browsing.SaveToProject) with `Sessioning.fileSession`, so it can be reviewed and proposed from that project later. Saving only files it there; the project's graph does not change until the session is proposed and accepted. The caller must be a member of the project, as `Collaborating._canView` gives it: anyone else gets `FORBIDDEN`, and an unknown project gets `PROJECT_NOT_FOUND`. Saving it again into another project moves it. The owner check on the session is the same as for recording.
+
+The owner [names a session](reaction:sessioning.browsing.NameSession) with `Sessioning.nameSession`, while it records or after it stops, so they can find it again later. Sessioning refuses an empty name with `EMPTY_NAME`. The owner check is the same as for recording: anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`.
+
+In a project, a member [lists the sessions they saved there](reaction:sessioning.browsing.ListProjectSessions) and gets [each of their own sessions saved in the project, with its status and name](former:the browsing sessions of (user) saved in (project)), most recently started first, from `Sessioning._sessionsIn`. Only the caller's own sessions are listed: another member's saved sessions stay private until they are proposed. Someone who is not a member gets `FORBIDDEN`, and an unknown project gets `PROJECT_NOT_FOUND`.
+
+To return to an earlier session, the signed-in user [lists their sessions](reaction:sessioning.browsing.ListSessions) and gets [each of their own sessions with its status and name](former:the browsing sessions of (user)), most recently started first, from `Sessioning._sessions`. Only the caller's own sessions are listed, so no one sees another user's browsing.
+
 To review a session, its owner [reads the session's graph](reaction:sessioning.browsing.GetSessionGraph), found with `Sessioning._getItem`. It responds with the same [research graph](former:the research graph (graph)) as a project's main graph, so the frontend draws both the same way. The request names a session, never a graph, so a caller can read only a graph that Sessioning associates with a session of their own. Anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`. A session with no associated graph gets `SESSION_GRAPH_NOT_FOUND`; this happens only if [creating the session's graph](reaction:sessioning.recording.CreateSessionGraph) failed.
 
 ```endpoints
 sessioning.browsing.StartSession at /sessions/start
 sessioning.browsing.RecordVisit at /sessions/visit
 sessioning.browsing.StopSession at /sessions/stop
+sessioning.browsing.NameSession at /sessions/name
+sessioning.browsing.SaveToProject at /sessions/save-to
 sessioning.browsing.RemovePage at /sessions/remove-page
+sessioning.browsing.AddConnection at /sessions/add-connection
+sessioning.browsing.RemoveConnection at /sessions/remove-connection
+sessioning.browsing.AddNote at /sessions/add-note
+sessioning.browsing.ListSessions at /sessions/list
+sessioning.browsing.ListProjectSessions at /projects/sessions
 sessioning.browsing.GetSessionGraph at /sessions/graph
 ```

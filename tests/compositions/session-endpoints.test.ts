@@ -237,6 +237,238 @@ describe("Removing a page from a session", () => {
   });
 });
 
+describe("Connecting two pages of a session", () => {
+  test("the owner connects two pages the browsing did not connect", async () => {
+    const { api, researcher, start, graphOf } = await setup();
+    const browsingSession = await start();
+    for (const url of [ARTICLE, PAPER]) {
+      ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url, sourceUrl: url }));
+    }
+    await graphOf(browsingSession);
+
+    ok(await api["/sessions/add-connection"]({ session: researcher.session, browsingSession, sourceUrl: ARTICLE, url: PAPER }));
+
+    expect((await graphOf(browsingSession)).connections).toEqual([`${ARTICLE} → ${PAPER}`]);
+    expect(
+      await api["/sessions/add-connection"]({ session: researcher.session, browsingSession, sourceUrl: ARTICLE, url: PAPER }),
+    ).toEqual({ error: "CONNECTION_EXISTS" });
+  });
+
+  test("a page not in the graph is not found, and only the owner can connect pages", async () => {
+    const { api, researcher, other, start, graphOf } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await graphOf(browsingSession);
+    const connect = (session: typeof researcher.session, sourceUrl: string, url: string) =>
+      api["/sessions/add-connection"]({ session, browsingSession, sourceUrl, url });
+
+    expect(await connect(researcher.session, ARTICLE, MUSEUM)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await connect(researcher.session, MUSEUM, ARTICLE)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await connect(other.session, ARTICLE, ARTICLE)).toEqual({ error: "FORBIDDEN" });
+    expect((await graphOf(browsingSession)).connections).toEqual([]);
+  });
+});
+
+describe("Writing a note on a session's page", () => {
+  test("the owner's note is on the page, and comes into the project when the session is merged", async () => {
+    const { api, application, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+
+    ok(await api["/sessions/add-note"]({ session: researcher.session, browsingSession, url: ARTICLE, text: "Come back to this" }));
+
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.sources.map(({ url, notes }) => ({ url, notes: notes.map(({ text }) => text) }))).toEqual([
+      { url: ARTICLE, notes: ["Come back to this"] },
+    ]);
+
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman concrete" }));
+    const { proposal } = ok(await api["/projects/contributions/submit"]({ session: researcher.session, project, other: graph.graph }));
+    ok(await api["/projects/contributions/accept"]({ session: researcher.session, proposal }));
+    await application.whenIdle();
+    const merged = ok(await api["/projects/graph"]({ session: researcher.session, project })).graph;
+    expect(merged.sources.flatMap(({ notes }) => notes.map(({ text }) => text))).toEqual(["Come back to this"]);
+  });
+
+  test("a page not in the graph is not found, and only the owner can write a note", async () => {
+    const { api, application, researcher, other, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+    const note = (session: typeof researcher.session, url: string) =>
+      api["/sessions/add-note"]({ session, browsingSession, url, text: "A note" });
+
+    expect(await note(researcher.session, PAPER)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await note(other.session, ARTICLE)).toEqual({ error: "FORBIDDEN" });
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.sources.flatMap(({ notes }) => notes)).toEqual([]);
+  });
+});
+
+describe("Removing a connection from a session", () => {
+  /** Starts a session where the researcher followed a link from the article to the museum. */
+  async function linked() {
+    const app = await setup();
+    const browsingSession = await app.start();
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: MUSEUM, sourceUrl: ARTICLE }));
+    await app.graphOf(browsingSession);
+    const { graph } = ok(await app.api["/sessions/graph"]({ session: app.researcher.session, browsingSession }));
+    return { ...app, browsingSession, connection: graph.connections[0].connection };
+  }
+
+  test("the owner removes a connection, and both pages stay", async () => {
+    const { api, researcher, browsingSession, connection, graphOf } = await linked();
+
+    ok(await api["/sessions/remove-connection"]({ session: researcher.session, browsingSession, connection }));
+
+    const { urls, connections } = await graphOf(browsingSession);
+    expect(urls.toSorted()).toEqual([ARTICLE, MUSEUM].toSorted());
+    expect(connections).toEqual([]);
+  });
+
+  test("only the owner can remove one, and only from their own session's graph", async () => {
+    const { api, researcher, other, browsingSession, connection, start, graphOf } = await linked();
+    const elsewhere = await start();
+
+    expect(await api["/sessions/remove-connection"]({ session: other.session, browsingSession, connection })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/remove-connection"]({ session: researcher.session, browsingSession: elsewhere, connection }),
+    ).toEqual({ error: "CONNECTION_NOT_IN_GRAPH" });
+    expect((await graphOf(browsingSession)).connections).toEqual([`${ARTICLE} → ${MUSEUM}`]);
+  });
+});
+
+describe("Saving a session into a project", () => {
+  test("the owner files it in a project they are in, which leaves the project's graph as it was", async () => {
+    const { application, api, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project }));
+
+    const { Sessioning } = application.concepts;
+    expect(await Sessioning._sessionsIn({ user: researcher.user, folder: project })).toEqual([
+      { session: browsingSession, status: "ACTIVE", name: "" },
+    ]);
+    const { graph } = ok(await api["/projects/graph"]({ session: researcher.session, project }));
+    expect(graph.sources).toEqual([]);
+  });
+
+  test("a project the owner is not in is forbidden, an unknown one is not found, and only the owner can save it", async () => {
+    const { api, researcher, other, start } = await setup();
+    const browsingSession = await start();
+    const { project: theirs } = ok(await api["/projects/create"]({ session: other.session, name: "Theirs" }));
+    const { project: mine } = ok(await api["/projects/create"]({ session: researcher.session, name: "Mine" }));
+
+    expect(await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project: theirs })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/save-to"]({ session: researcher.session, browsingSession, project: "missing" as typeof mine }),
+    ).toEqual({ error: "PROJECT_NOT_FOUND" });
+    expect(await api["/sessions/save-to"]({ session: other.session, browsingSession, project: theirs })).toEqual({
+      error: "FORBIDDEN",
+    });
+  });
+});
+
+describe("Listing the sessions saved in a project", () => {
+  test("a member sees only their own sessions saved there, newest first", async () => {
+    const { application, api, researcher, other, start } = await setup();
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+    const { Collaborating } = application.concepts;
+    const { invitation } = ok(await Collaborating.invite({ project, inviter: researcher.user, invitee: other.user }));
+    ok(await Collaborating.acceptInvitation({ invitation, user: other.user }));
+    const first = await start();
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession: first, project }));
+    await Bun.sleep(2);
+    const second = await start();
+    ok(await api["/sessions/save-to"]({ session: researcher.session, browsingSession: second, project }));
+    await start(); // Not saved anywhere.
+    const { browsingSession: theirs } = ok(await api["/sessions/start"]({ session: other.session }));
+    ok(await api["/sessions/save-to"]({ session: other.session, browsingSession: theirs, project }));
+
+    expect(ok(await api["/projects/sessions"]({ session: researcher.session, project }))).toEqual({
+      sessions: [
+        { browsingSession: second, status: "ACTIVE", name: "" },
+        { browsingSession: first, status: "ACTIVE", name: "" },
+      ],
+    });
+  });
+
+  test("someone who is not a member is forbidden, and an unknown project is not found", async () => {
+    const { api, researcher, other } = await setup();
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+
+    expect(await api["/projects/sessions"]({ session: other.session, project })).toEqual({ error: "FORBIDDEN" });
+    expect(await api["/projects/sessions"]({ session: other.session, project: "missing" as typeof project })).toEqual({
+      error: "PROJECT_NOT_FOUND",
+    });
+  });
+});
+
+describe("Naming a session", () => {
+  test("the owner names a stopped session, and the list shows the name", async () => {
+    const { api, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+
+    ok(await api["/sessions/name"]({ session: researcher.session, browsingSession, name: "Roman concrete" }));
+
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({
+      sessions: [{ browsingSession, status: "STOPPED", name: "Roman concrete" }],
+    });
+  });
+
+  test("an empty name is refused, someone else cannot name it, and an unknown session is not found", async () => {
+    const { api, researcher, other, start } = await setup();
+    const browsingSession = await start();
+
+    expect(await api["/sessions/name"]({ session: researcher.session, browsingSession, name: "  " })).toEqual({
+      error: "EMPTY_NAME",
+    });
+    expect(await api["/sessions/name"]({ session: other.session, browsingSession, name: "Mine now" })).toEqual({
+      error: "FORBIDDEN",
+    });
+    expect(
+      await api["/sessions/name"]({ session: researcher.session, browsingSession: "missing" as Session, name: "Any" }),
+    ).toEqual({ error: "SESSION_NOT_FOUND" });
+  });
+});
+
+describe("Listing browsing sessions", () => {
+  test("the signed-in user sees only their own sessions, newest first, with status", async () => {
+    const { api, researcher, other, start } = await setup();
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({ sessions: [] });
+
+    const first = await start();
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession: first }));
+    await Bun.sleep(2);
+    const second = await start();
+    ok(await api["/sessions/start"]({ session: other.session }));
+
+    expect(ok(await api["/sessions/list"]({ session: researcher.session }))).toEqual({
+      sessions: [
+        { browsingSession: second, status: "ACTIVE", name: "" },
+        { browsingSession: first, status: "STOPPED", name: "" },
+      ],
+    });
+  });
+
+  test("a caller who is not signed in cannot list sessions", async () => {
+    const { api, researcher } = await setup();
+    ok(await api.auth.logout({ session: researcher.session }));
+
+    expect(await api["/sessions/list"]({ session: researcher.session })).toEqual({ error: "NOT_SIGNED_IN" });
+  });
+});
+
 describe("Reading a session's graph", () => {
   test("the owner sees the session's sources and connections, with contributors", async () => {
     const { application, api, researcher, start } = await setup();

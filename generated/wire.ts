@@ -437,6 +437,20 @@ export type GrabbitHoleWire = {
     output: Record<string, never>;
     error: { error: AppWideError | "CANNOT_REVOKE_OWNER" | "FORBIDDEN" | "INVALID_INPUT" | "NOT_OWNER" | "NOT_REVIEWER" | "NOT_SIGNED_IN" | "PROJECT_NOT_FOUND" };
   };
+  "/projects/sessions": {
+    input: {
+      "project": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_canView"]>[0], ["project"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>[0], ["folder"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_project"]>[0], ["project"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "sessions": {
+        "browsingSession": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["session"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["name"]>>;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["status"]>>;
+      }[];
+    };
+    error: { error: AppWideError | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PROJECT_NOT_FOUND" };
+  };
   "/projects/with-page": {
     input: {
       "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
@@ -453,6 +467,28 @@ export type GrabbitHoleWire = {
       }[];
     };
     error: { error: AppWideError | "INVALID_INPUT" | "NOT_SIGNED_IN" };
+  };
+  "/sessions/add-connection": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+      "sourceUrl": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: AppWideError | "CONNECTION_EXISTS" | "FORBIDDEN" | "GRAPH_NOT_FOUND" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_IN_GRAPH" };
+  };
+  "/sessions/add-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>[0], ["text"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>>, ["note"]>>;
+    };
+    error: { error: AppWideError | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_FOUND" };
   };
   "/sessions/graph": {
     input: {
@@ -496,6 +532,37 @@ export type GrabbitHoleWire = {
     };
     error: { error: AppWideError | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" };
   };
+  "/sessions/list": {
+    input: {
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+    };
+    output: {
+      "sessions": {
+        "browsingSession": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["session"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["name"]>>;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["status"]>>;
+      }[];
+    };
+    error: { error: AppWideError | "INVALID_INPUT" | "NOT_SIGNED_IN" };
+  };
+  "/sessions/name": {
+    input: {
+      "browsingSession": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["nameSession"]>[0], ["session"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["nameSession"]>[0], ["name"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: AppWideError | "EMPTY_NAME" | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "SESSION_NOT_FOUND" };
+  };
+  "/sessions/remove-connection": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "connection": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["removeConnection"]>[0], ["connection"]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: AppWideError | "CONNECTION_NOT_IN_GRAPH" | "FORBIDDEN" | "GRAPH_NOT_FOUND" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" };
+  };
   "/sessions/remove-page": {
     input: {
       "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
@@ -504,6 +571,15 @@ export type GrabbitHoleWire = {
     };
     output: Record<string, never>;
     error: { error: AppWideError | "FORBIDDEN" | "GRAPH_NOT_FOUND" | "INVALID_INPUT" | "NOT_GROUPED" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_IN_GRAPH" };
+  };
+  "/sessions/save-to": {
+    input: {
+      "browsingSession": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["fileSession"]>[0], ["session"]>]>>;
+      "project": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["fileSession"]>[0], ["folder"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_project"]>[0], ["project"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: AppWideError | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PROJECT_NOT_FOUND" | "SESSION_NOT_FOUND" };
   };
   "/sessions/start": {
     input: {
@@ -919,6 +995,19 @@ export type GrabbitHoleWireHttp = {
     output: Record<string, never>;
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
+  "/projects/sessions": {
+    input: {
+      "project": Jsonify<OneOf<[AllOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_canView"]>[0], ["project"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>[0], ["folder"]>]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_project"]>[0], ["project"]>]>>;
+    };
+    output: {
+      "sessions": {
+        "browsingSession": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["session"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["name"]>>;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessionsIn"]>>>, ["status"]>>;
+      }[];
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
   "/projects/with-page": {
     input: {
       "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
@@ -934,6 +1023,26 @@ export type GrabbitHoleWireHttp = {
       }[];
     };
     error: { error: HttpAppWideError | "INVALID_REQUEST" | "UNAUTHORIZED" };
+  };
+  "/sessions/add-connection": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "sourceUrl": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/sessions/add-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>[0], ["text"]>>;
+      "url": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_sourceByUrl"]>[0], ["url"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToSource"]>>, ["note"]>>;
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/sessions/graph": {
     input: {
@@ -976,6 +1085,33 @@ export type GrabbitHoleWireHttp = {
     };
     error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
+  "/sessions/list": {
+    input: Record<string, never>;
+    output: {
+      "sessions": {
+        "browsingSession": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["session"]>>;
+        "name": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["name"]>>;
+        "status": Jsonify<AtPath<QueryRow<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_sessions"]>>>, ["status"]>>;
+      }[];
+    };
+    error: { error: HttpAppWideError | "INVALID_REQUEST" | "UNAUTHORIZED" };
+  };
+  "/sessions/name": {
+    input: {
+      "browsingSession": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["nameSession"]>[0], ["session"]>]>>;
+      "name": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["nameSession"]>[0], ["name"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/sessions/remove-connection": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "connection": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["removeConnection"]>[0], ["connection"]>>;
+    };
+    output: Record<string, never>;
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
   "/sessions/remove-page": {
     input: {
       "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
@@ -983,6 +1119,14 @@ export type GrabbitHoleWireHttp = {
     };
     output: Record<string, never>;
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/sessions/save-to": {
+    input: {
+      "browsingSession": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["fileSession"]>[0], ["session"]>]>>;
+      "project": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["fileSession"]>[0], ["folder"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Collaborating"]["_project"]>[0], ["project"]>]>>;
+    };
+    output: Record<string, never>;
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/sessions/start": {
     input: Record<string, never>;

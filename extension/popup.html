@@ -30,7 +30,13 @@
       .row { display: flex; gap: 8px; }
       .row > * { flex: 1; }
       #session { margin-top: 10px; font-weight: 500; }
-      #status, #addStatus { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
+      #saveForm { margin-top: 10px; }
+      #save { border-color: var(--ink); background: var(--ink); color: #fff; }
+      #save:hover:not(:disabled) { border-color: #34344d; background: #34344d; }
+      #status { margin-top: 8px; font-size: 12px; color: var(--grey); white-space: pre-wrap; }
+      #review .hint { margin: 0 0 10px; font-size: 12px; color: var(--grey); }
+      a.button { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 8px; background: var(--ink); color: #fff; font-weight: 500; text-decoration: none; }
+      a.button:hover { border-color: #34344d; background: #34344d; }
       #pages { margin: 8px 0 0; padding: 0; list-style: none; counter-reset: page; max-height: 300px; overflow-y: auto; }
       #pages li { counter-increment: page; position: relative; padding: 6px 26px 6px 26px; border-top: 1px solid var(--line); font: 11.5px/1.4 var(--mono); overflow-wrap: anywhere; }
       #pages li::before { content: counter(page); position: absolute; left: 0; width: 18px; text-align: right; color: var(--subtle); font: 11px/1.6 var(--mono); }
@@ -71,22 +77,27 @@
     <div class="block">
       <button id="start">Start session</button>
       <div class="row">
-        <button id="stop" hidden>Stop session</button>
+        <button id="stop" hidden>Save session</button>
         <button id="restart" hidden>New session</button>
       </div>
+      <form id="saveForm" hidden>
+        <label for="sessionName">Name this session</label>
+        <input id="sessionName" placeholder="e.g. Roman concrete" maxlength="80" autocomplete="off" />
+        <label for="saveProject">Save into project</label>
+        <select id="saveProject"></select>
+        <input id="newProjectName" placeholder="New project's name" maxlength="80" autocomplete="off" hidden />
+        <div class="row">
+          <button id="save" type="submit">Save</button>
+          <button id="cancelSave" type="button">Cancel</button>
+        </div>
+      </form>
       <div id="session"></div>
       <ol id="pages"></ol>
     </div>
-    <section id="add" hidden>
-      <h3>Add to a new project</h3>
-      <input id="newProject" placeholder="Project name" />
-      <button id="create">Create and add</button>
-      <div id="existing">
-        <h3>Propose to an existing project</h3>
-        <select id="known"></select>
-        <button id="propose">Propose</button>
-      </div>
-      <div id="addStatus"></div>
+    <section id="review" hidden>
+      <h3>Review and propose</h3>
+      <p class="hint">See this session as a graph in its project on the GrabbitHole website, edit it, and propose it there.</p>
+      <a id="reviewLink" class="button" target="_blank" rel="noopener">Open on the website</a>
     </section>
     <details>
       <summary>Server and sign-in</summary>

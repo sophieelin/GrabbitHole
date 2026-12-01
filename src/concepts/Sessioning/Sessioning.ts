@@ -4,6 +4,7 @@ export class SessionNotFound extends Error {}
 export class SessionNotActive extends Error {}
 export class ItemAlreadySet extends Error {}
 export class ItemAlreadyAssociated extends Error {}
+export class EmptyName extends Error {}
 
 export type Session = string & { readonly __brand: "Session" };
 export type Status = "ACTIVE" | "STOPPED";
@@ -16,16 +17,21 @@ const STOPPED = "This session has stopped.";
  * recorded; `$addToSet` appends only URLs that are not already there. Each connection is its own
  * document, and a unique index on session, source, and destination enforces the rule that no two
  * connections share all three. A connection's ObjectId `_id` is used only to sort by when it was
- * recorded. A unique index on `item`, applied only to sessions that have one, enforces the rule
+ * recorded. A session's `started` time is likewise used only to sort a user's sessions; sessions
+ * stored before it existed have none and sort last. A unique index on `item`, applied only to sessions that have one, enforces the rule
  * that each item belongs to at most one session.
  */
 
-interface SessionDocument<User, Item> {
+interface SessionDocument<User, Item, Folder = string> {
   _id: Session;
   user: User;
   status: Status;
+  /** Absent on sessions stored before sessions had names, which read as the empty string. */
+  name?: string;
   visited: string[];
   item?: Item;
+  folder?: Folder;
+  started?: Date;
 }
 
 interface ConnectionDocument {
@@ -36,8 +42,8 @@ interface ConnectionDocument {
 }
 
 /** Preserves the paths between visited sources so users can understand how they discovered information during a browsing session. */
-export class SessioningConcept<User extends string, Item extends string> {
-  private readonly sessions: Collection<SessionDocument<User, Item>>;
+export class SessioningConcept<User extends string, Item extends string, Folder extends string = string> {
+  private readonly sessions: Collection<SessionDocument<User, Item, Folder>>;
   private readonly connections: Collection<ConnectionDocument>;
   private indexes: Promise<unknown> | undefined;
 
@@ -61,7 +67,7 @@ export class SessioningConcept<User extends string, Item extends string> {
 
   async startSession({ user }: { user: User }) {
     const session = crypto.randomUUID() as Session;
-    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", visited: [] });
+    await this.sessions.insertOne({ _id: session, user, status: "ACTIVE", name: "", visited: [], started: new Date() });
     return { session };
   }
 
@@ -72,7 +78,7 @@ export class SessioningConcept<User extends string, Item extends string> {
       // Only a session without an item is updated, so a second setItem cannot replace the first.
       updated = await this.sessions.updateOne(
         { _id: session, item: { $exists: false } },
-        { $set: { item } } as UpdateFilter<SessionDocument<User, Item>>,
+        { $set: { item } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
       );
     } catch (error) {
       if (isDuplicate(error)) {
@@ -94,7 +100,7 @@ export class SessioningConcept<User extends string, Item extends string> {
     // Only an active session is updated, so a visit cannot slip in after the session stops.
     const updated = await this.sessions.findOneAndUpdate(
       { _id: session, status: "ACTIVE" },
-      { $addToSet: { visited: { $each: urls } } } as UpdateFilter<SessionDocument<User, Item>>,
+      { $addToSet: { visited: { $each: urls } } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
     );
     if (updated === null) await this.#refuse(session);
     if (linked) {
@@ -110,6 +116,24 @@ export class SessioningConcept<User extends string, Item extends string> {
         if (!isDuplicate(error)) throw error;
       }
     }
+    return {};
+  }
+
+  async nameSession({ session, name }: { session: Session; name: string }) {
+    const trimmed = name.trim();
+    const found = await this.sessions.findOne({ _id: session });
+    if (found === null) throw new SessionNotFound(NO_SESSION);
+    if (trimmed === "") throw new EmptyName("A session's name cannot be empty.");
+    await this.sessions.updateOne({ _id: session }, { $set: { name: trimmed } });
+    return {};
+  }
+
+  async fileSession({ session, folder }: { session: Session; folder: Folder }) {
+    const filed = await this.sessions.updateOne(
+      { _id: session },
+      { $set: { folder } } as UpdateFilter<SessionDocument<User, Item, Folder>>,
+    );
+    if (filed.matchedCount === 0) throw new SessionNotFound(NO_SESSION);
     return {};
   }
 
@@ -134,13 +158,29 @@ export class SessioningConcept<User extends string, Item extends string> {
     return found === null ? [] : [{ user: found.user, status: found.status }];
   }
 
+  async _sessions({ user }: { user: User }) {
+    const found = await this.sessions
+      .find({ user } as Filter<SessionDocument<User, Item, Folder>>)
+      .sort({ started: -1, _id: 1 })
+      .toArray();
+    return found.map(({ _id, status, name }) => ({ session: _id, status, name: name ?? "" }));
+  }
+
+  async _sessionsIn({ user, folder }: { user: User; folder: Folder }) {
+    const found = await this.sessions
+      .find({ user, folder } as Filter<SessionDocument<User, Item, Folder>>)
+      .sort({ started: -1, _id: 1 })
+      .toArray();
+    return found.map(({ _id, status, name }) => ({ session: _id, status, name: name ?? "" }));
+  }
+
   async _getItem({ session }: { session: Session }) {
     const found = await this.sessions.findOne({ _id: session });
     return found?.item === undefined ? [] : [{ item: found.item }];
   }
 
   async _getSessionByItem({ item }: { item: Item }) {
-    const found = await this.sessions.findOne({ item } as Filter<SessionDocument<User, Item>>);
+    const found = await this.sessions.findOne({ item } as Filter<SessionDocument<User, Item, Folder>>);
     return found === null ? [] : [{ session: found._id }];
   }
 
