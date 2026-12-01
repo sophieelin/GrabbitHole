@@ -182,6 +182,7 @@ async function propose() {
           v-else
           :graph="graph"
           :selected="selectedId"
+          :selected-connection="null"
           :groups="noGroups"
           :group-of="noGroupOf"
           mode="path"
