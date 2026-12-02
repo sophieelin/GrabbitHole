@@ -41,5 +41,30 @@
 - Extended the Contributing concept with acknowledgment state and added `/projects/contributions/acknowledge`, with permission checks so only the original author can acknowledge a decision.
 - Added backend tests for contribution history, withdrawal, and notification permissions, and verified the notification workflow using separate reviewer and member accounts.
 
+**Topic grouping, graph views, and beta checks** (Dylan)
+
+- Added Claude topic grouping. "Suggest groups" sends the sources that are in no group, and the names of the existing groups, to Claude and shows the suggested groups in a dialog. Nothing is stored until a member applies a suggestion, which goes through the same Grouping endpoints as a manual change. The button is hidden when the server has no `ANTHROPIC_API_KEY`.
+- Kept the model call outside the concepts: `src/agents/` builds the prompt and checks the answer, and `src/host/suggest.ts` reads the graph and groups through the ordinary endpoints with the caller's sign-in, so only project members can ask. Tests use a stand-in for the model.
+- Split the graph into two views with a switch between them. "By group" keeps each topic group together as its own cluster and draws links to other groups only for the selected source. "By path" lays every source out in the order it was reached and draws every connection, colored by group.
+- Before the beta, ran every journey on the built app with two accounts: saving, reviewing and proposing a session, grouping, notes, connections, search, selection, inviting, reviewing, rejecting with feedback, and notifications.
+- Fixed the project graph staying empty after a session was proposed in a single-member project. It now reloads however the review is closed.
+- Updated the F3 concept design, user journey, and design summary to match the code (Sessioning names and folders, DiscoveryLinking note origins and queries, Grouping, and the grouping reactions), and added test instructions to the README.
+
 ### Remaining work
+
+- Let reviewers preview a proposed session as a graph before accepting it. Today a session proposal is one line in the review list.
+- Show page titles on sources in the project graph. The extension already shows titles, but the graph still names sources from their URLs.
+- Finish the visual design: a logo and color palette of our own, and consistent spacing and wording across the pages added since the alpha.
+- Keep each group's color when another group is removed. Colors are assigned by position today, so they shift.
+- Run user testing for F6 and fix what it finds.
 - Perform final usability testing and fix any remaining interface inconsistencies or bugs across different screen sizes.
+
+## 2. How Our Plans Have Changed
+
+- **Grouping is suggested, not automatic.** F3 planned for an LLM to group sources as soon as they were merged into a project. Now a member asks for suggestions and chooses whether to apply them. A merge never waits on or fails because of the model, existing groups never change on their own, and the app works fully without an API key.
+- **Grouping is direct, not proposed.** Putting a source in a group does not change the research graph, so any member can do it without a review.
+- **One graph became two views.** A single drawing could not both keep groups together and show the order pages were visited in without lines crossing everywhere, so the graph has a group view and a path view, and a source can be opened in either from the other.
+- **Sessions are saved into a project and reviewed on the website.** The F4 plan had the extension propose sessions and listed the review screen under the frontend. The extension now only records and saves; a saved session is filed in a project (Sessioning gained a name and a folder), and it is reviewed, edited, and proposed on the project's page. Sophie built the review screen as part of that work.
+- **Single-member projects skip review.** A proposal in a project whose only member is the proposer is applied straight away, since nobody else could review it.
+- **Contributing grew.** Proposal history, withdrawal from the website, rejection feedback, and notifications with acknowledgment were added, and several removals can be proposed and reviewed together. The F4 plan had only history and withdrawal.
+- **Connections became clickable.** They have their own details panel for notes and removal, which replaced the connection controls that used to sit in the source panel.

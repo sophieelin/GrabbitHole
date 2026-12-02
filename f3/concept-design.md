@@ -30,6 +30,7 @@ a set of Sources with
 a set of Notes with
   a text String
   an author User
+  an optional origin Note
 
 a set of Connections with
   a source Source
@@ -43,6 +44,8 @@ Rule: No two Sources within the same Graph have the same URL.
 Rule: No two Connections within the same Graph have the same source and destination.
 Rule: Both endpoints of a Connection belong to the same Graph as the Connection.
 Rule: Each Note belongs to exactly one Source or Connection.
+Rule: A note copied by a merge has as its origin the note it was first written as; a note written directly has no origin.
+Rule: No Source or Connection has two notes with the same origin, nor a note whose origin is another of its notes.
 ```
 
 **Actions**
@@ -143,6 +146,40 @@ mergeGraph(target: Graph, other: Graph)
 
     combine notes and contributors from matching
       Sources and Connections, preserving their authors
+    copy each note at most once, recording the note it was copied from as its origin
+```
+
+**Queries**
+
+```text
+_graph(graph: Graph): optional (name: String)
+  returns the graph's name, if the graph exists
+
+_sources(graph: Graph): many (source: Source, url: String)
+  returns each source in the graph with its URL
+
+_sourceByUrl(graph: Graph, url: String): optional (source: Source)
+  returns the source with that URL in the graph, if there is one
+
+_source(source: Source): optional (graph: Graph, url: String)
+  returns the source's graph and URL, if the source exists
+
+_connections(graph: Graph): many (connection: Connection, source: Source, destination: Source)
+  returns each connection in the graph with its two ends
+
+_connection(connection: Connection): optional (graph: Graph, source: Source, destination: Source)
+  returns the connection's graph and two ends, if the connection exists
+
+_note(note: Note): optional (graph: Graph, author: User, text: String)
+  returns the note's graph, author, and text, if the note exists
+
+_sourceContributors(source: Source): many (contributor: User)
+_connectionContributors(connection: Connection): many (contributor: User)
+  return each contributor of the source or connection
+
+_sourceNotes(source: Source): many (note: Note, author: User, text: String)
+_connectionNotes(connection: Connection): many (note: Note, author: User, text: String)
+  return each note on the source or connection with its author and text
 ```
 
 **Notes**
@@ -150,6 +187,7 @@ mergeGraph(target: Graph, other: Graph)
 - In Grabbithole, Graphs can represent either preliminary research graphs created from individual browsing sessions or main research graphs associated with project spaces. DiscoveryLinking treats both as Graph individuals.
 - When merging, the target graph receives sources and connections from the other graph, while the other graph remains unchanged.
 - When merging two graphs, notes and contributors from both graphs are preserved, even when matching sources or connections are combined.
+- A note's origin keeps a merge from copying the same note twice, so merging a session's graph again after editing it does not duplicate its notes.
 
 ---
 
@@ -160,6 +198,7 @@ mergeGraph(target: Graph, other: Graph)
 ```text
 external User
 external Item
+external Folder
 
 Status is ACTIVE or STOPPED
 ```
@@ -178,8 +217,10 @@ A user starts a browsing session while researching a topic. They open several ar
 a set of Sessions with
   a user User
   a status Status
+  a name String
   a visited set of String
   an optional item Item
+  an optional folder Folder
 
 a set of Connections with
   a session Session
@@ -198,8 +239,9 @@ startSession(user: User): returns (session: Session)
     create a new Session with
       user set to given user
       status set to ACTIVE
+      name set to the empty string
       an empty set of visited URLs
-      no associated item
+      no associated item and no folder
     return session
 
 setItem(session: Session, item: Item)
@@ -225,6 +267,20 @@ recordVisit(session: Session, url: String, sourceUrl?: String)
           source set to sourceUrl
           destination set to url
 
+nameSession(session: Session, name: String)
+  where
+    session exists
+    name is not empty or only whitespace
+  then
+    set session's name to the given name
+
+fileSession(session: Session, folder: Folder)
+  where
+    session exists
+  then
+    set session's folder to the given folder,
+      replacing any folder it was filed in
+
 stopSession(session: Session)
   where
     session exists
@@ -238,6 +294,12 @@ stopSession(session: Session)
 ```text
 _session(session: Session): optional (user: User, status: Status)
   returns the session's user and status, if the session exists
+
+_sessions(user: User): many (session: Session, status: Status, name: String)
+  returns each of the user's sessions with its status and name, most recently started first
+
+_sessionsIn(user: User, folder: Folder): many (session: Session, status: Status, name: String)
+  returns each of the user's sessions filed in the folder, most recently started first
 
 _getItem(session: Session): optional (item: Item)
   returns the Item associated with the session, if one exists
@@ -259,6 +321,7 @@ _connections(session: Session): many (source: String, destination: String)
 - If the originating page cannot be determined, the URL is recorded without a connection.
 - When a session starts, application reactions create a preliminary research graph and associate it with the session using `setItem`. As the user browses, recorded URLs and connections are added to this graph. When the session ends, the graph is available for review and editing before being merged into the main project graph.
 - In Grabbithole, `Sessioning.Item` is instantiated as `DiscoveryLinking.Graph`.
+- In Grabbithole, `Sessioning.Folder` is instantiated as `Collaborating.Project`. Saving a session in the extension names it and files it in one of the user's projects, where its owner reviews it and proposes it. Only its owner can see it until then.
 
 ## Grouping
 
@@ -266,60 +329,48 @@ _connections(session: Session): many (source: String, destination: String)
 
 ```text
 external Item
+external Scope
 ```
 
 **Purpose**
 
-Organize related items into groups so users can navigate large collections of information more easily.
+Organize items into named groups so users can see which items belong together.
 
 **Principle**
 
-A user collects items related to different topics. Related items are automatically organized into broader groups. When new items are added, they are assigned to existing groups or placed into new ones without changing previous assignments. The user can also manually adjust the groupings.
+A user looks over the sources in a research graph and creates a group named after a topic. They put the sources about that topic in the group, and make a second group for another topic. Each source is in at most one group, so putting a source in a different group moves it. Later they rename a group, take a source out, or remove a group, which leaves its sources ungrouped.
 
 **State**
 
 ```text
 a set of Groups with
+  a scope Scope
   a name String
-  an items set of Items
 
-Rule: Each Item belongs to at most one Group.
+a set of Memberships with
+  an item Item
+  a group Group
+
+Rule: No two Groups have the same scope and name.
+Rule: Each Item has at most one Membership.
 ```
 
 **Actions**
 
 ```text
-createGroup(name: String): returns (group: Group)
+createGroup(scope: Scope, name: String): returns (group: Group)
+  where
+    name is not empty
+    no group in scope has the same name
   then
-    create a new Group with the given name
+    create a new Group with the given scope and name
     return group
-
-assignItem(group: Group, item: Item)
-  where
-    group exists
-    item does not belong to any group
-  then
-    add item to group's items
-
-moveItem(item: Item, destination: Group)
-  where
-    destination exists
-    item belongs to an existing group
-    item does not already belong to destination
-  then
-    remove item from its current group
-    add item to destination's items
-
-removeItem(group: Group, item: Item)
-  where
-    group exists
-    item belongs to group
-  then
-    remove item from group's items
 
 renameGroup(group: Group, name: String)
   where
     group exists
+    name is not empty
+    no other group in the same scope has the same name
   then
     replace group's name with the given name
 
@@ -327,14 +378,45 @@ removeGroup(group: Group)
   where
     group exists
   then
+    remove every Membership whose group is group
     remove group
+
+assign(group: Group, item: Item)
+  where
+    group exists
+  then
+    remove any Membership of item
+    create a Membership of item in group
+
+unassign(item: Item)
+  where
+    item has a Membership
+  then
+    remove the Membership of item
+```
+
+**Queries**
+
+```text
+_group(group: Group): optional (scope: Scope, name: String)
+  returns the group's scope and name, if the group exists
+
+_groups(scope: Scope): many (group: Group, name: String)
+  returns each group in the scope, in the order they were created
+
+_items(group: Group): many (item: Item)
+  returns each item in the group, in the order they were put there
+
+_groupOf(item: Item): optional (group: Group)
+  returns the group the item is in, if it is in one
 ```
 
 **Notes**
 
-- An LLM suggests topic names and assignments, which are stored through Grouping's actions. However, researchers are able to manually adjust groupings.
-- Items can only belong to one group.
+- In Grabbithole, `Grouping.Item` is instantiated as `DiscoveryLinking.Source` and `Grouping.Scope` as `DiscoveryLinking.Graph`, so each project's graph has its own set of groups.
+- Items can only belong to one group, so `assign` moves an item that is already in another group.
 - Removing a group does not delete its items.
+- A member can ask an LLM to suggest topic groups for the sources that are in no group yet. Nothing is stored until the member applies a suggestion, which goes through `createGroup` and `assign` like a manual change. Grouping itself knows nothing about the LLM.
 
 
 ## Contributing
@@ -568,9 +650,6 @@ revokeReviewer(project: Project, owner: User, member: User)
 
 **Queries**
 
-
-**Queries**
-
 ```text
 _project(project: Project): optional (name: String, owner: User)
   returns the project's name and owner,
@@ -626,7 +705,7 @@ _getProjectByItem(item: Item): optional (project: Project)
 
 ### 1. Creating a Project Graph
 
-When a project is created, initialize its main research graph.
+When a project is created, create its main research graph and associate it with the project. The second step needs the graph the first one returns, so they are chained in one reaction.
 
 ```text
 reaction createProjectGraph
@@ -634,24 +713,12 @@ when
   Collaborating.createProject(owner, name): (project)
 then
   DiscoveryLinking.createGraph(name): (graph)
-```
-
-Associate the newly created graph with its project.
-
-```text
-reaction associateProjectGraph
-when
-  Collaborating.createProject(owner, name): (project)
-  DiscoveryLinking.createGraph(name): (graph)
-then
   Collaborating.setItem(project, graph)
 ```
 
-**Note:** The graph in the second reaction is the graph created specifically for that project.
-
 ### 2. Creating a Preliminary Graph
 
-When a research session starts, create an empty preliminary graph.
+When a research session starts, create an empty preliminary graph and associate it with the session.
 
 ```text
 reaction createSessionGraph
@@ -659,16 +726,6 @@ when
   Sessioning.startSession(user): (session)
 then
   DiscoveryLinking.createGraph("Research Session"): (graph)
-```
-
-Associate the newly created graph with its session.
-
-```text
-reaction associateSessionGraph
-when
-  Sessioning.startSession(user): (session)
-  DiscoveryLinking.createGraph("Research Session"): (graph)
-then
   Sessioning.setItem(session, graph)
 ```
 
@@ -737,57 +794,33 @@ then
 
 **Note:** These are representative reactions. Other accepted edits invoke their corresponding DiscoveryLinking actions. The application identifies the project associated with the proposal's target graph using `Collaborating._getProjectByItem(target)` before checking reviewer permissions.
 
-### 5. Grouping Newly Incorporated Sources
+### 5. Grouping Sources
 
-When new sources are incorporated into the main project graph, automatically organize them into topic groups.
-
-**Assigning to an existing group**
+Grouping a source does not change the research graph, so it is not a proposal: any member of the project can do it directly. The application checks that the caller is a member of the project the group's graph belongs to, and that the source is in that graph.
 
 ```text
-reaction groupNewSourceExisting
+reaction assignSourceToGroup
 when
-  DiscoveryLinking.mergeGraph(target, other)
+  Requesting.assignSource(group, source, user)
 then
-  for each newly added Source with an existing suggested Group
-    Grouping.assignItem(group, source)
+  if user is a member of the project whose graph is the group's scope
+    and source belongs to that graph
+    Grouping.assign(group, source)
 ```
 
-**Creating a new group**
-
-```text
-reaction createNewTopicGroup
-when
-  DiscoveryLinking.mergeGraph(target, other)
-then
-  for each suggested topic with no existing Group
-    Grouping.createGroup(name): (group)
-```
-
-**Assigning to a newly created group**
-
-```text
-reaction groupNewSourceNew
-when
-  DiscoveryLinking.mergeGraph(target, other)
-  Grouping.createGroup(name): (group)
-then
-  for each newly added Source assigned to that topic
-    Grouping.assignItem(group, source)
-```
-
-**Note:** An LLM suggests topic names and assignments. Existing groups are reused when appropriate, and previous assignments remain unchanged.
+**Note:** When a member asks for suggestions, the application sends the sources that are in no group, and the names of the existing groups, to an LLM. It shows the suggested groups to the member and stores nothing. Applying a suggestion calls `Grouping.createGroup` for each new group and `Grouping.assign` for each source through the same endpoints as a manual change, so existing assignments never change on their own.
 
 ### 6. Removing Deleted Sources from Groups
 
-When a source is removed from a graph, remove it from its topic group.
+When a source is removed from a graph, take it out of its topic group.
 
 ```text
-reaction cleanupRemovedSource
+reaction ungroupRemovedSource
 when
   DiscoveryLinking.removeSource(graph, source)
+  source is in a group
 then
-  for each Group containing source
-    Grouping.removeItem(group, source)
+  Grouping.unassign(source)
 ```
 
 **Note:** Removing a source does not delete the group itself.
@@ -800,15 +833,18 @@ then
 
 1. `DiscoveryLinking.User` → Grabbithole users
 2. `Sessioning.User` → Grabbithole users
-3. `Grouping.Item` → `DiscoveryLinking.Source`
-4. `Contributing.User` → Grabbithole users
-5. `Contributing.Item` → `DiscoveryLinking.Graph`
-6. `Contributing.Change` → Proposed DiscoveryLinking operations and their arguments
-7. `Collaborating.User` → Grabbithole users
-8. `Collaborating.Item` → `DiscoveryLinking.Graph`
+3. `Sessioning.Item` → `DiscoveryLinking.Graph`
+4. `Sessioning.Folder` → `Collaborating.Project`
+5. `Grouping.Item` → `DiscoveryLinking.Source`
+6. `Grouping.Scope` → `DiscoveryLinking.Graph`
+7. `Contributing.User` → Grabbithole users
+8. `Contributing.Item` → `DiscoveryLinking.Graph`
+9. `Contributing.Change` → Proposed DiscoveryLinking operations and their arguments
+10. `Collaborating.User` → Grabbithole users
+11. `Collaborating.Item` → `DiscoveryLinking.Graph`
 
-**DiscoveryLinking** manages research graphs, including sources, connections, notes, and contributor attribution. **Sessioning** records visited URLs and the navigation relationships between them, including links opened in different tabs. It works with DiscoveryLinking to create a preliminary graph for each research session. Researchers can review and edit the graph, including its connections and notes, before incorporating it into their project's main graph.
+**DiscoveryLinking** manages research graphs, including sources, connections, notes, and contributor attribution. **Sessioning** records visited URLs and the navigation relationships between them, including links opened in different tabs. It works with DiscoveryLinking to create a preliminary graph for each research session. A saved session is filed in one of the researcher's projects through `Sessioning.Folder`. Researchers can review and edit the graph, including its connections and notes, before proposing it to that project's main graph.
 
 **Collaborating** manages project membership, reviewer permissions, and associations with shared items. In Grabbithole, each project is associated with a main research graph through `Collaborating.Item`, instantiated as `DiscoveryLinking.Graph`. Each research session is separately associated with a preliminary graph. **Contributing** allows users to propose changes to a project's main graph. A `Change` represents a DiscoveryLinking operation and its arguments, such as removing sources, adding or removing connections, adding, editing, or removing notes, or merging preliminary graphs. The application collects these arguments when users submit a proposal and preserves them until review. Only authorized reviewers, as determined by Collaborating, can approve or reject contributions. Accepted changes are applied through DiscoveryLinking.
 
-**Grouping** organizes sources in the main research graph into topics. An LLM suggests group names and assignments when new sources are incorporated, while users can manually adjust these groupings. Existing assignments remain unchanged unless edited.
+**Grouping** organizes sources in the main research graph into topics. Members create groups and move sources between them directly, without a proposal. A member can also ask an LLM to suggest groups for the sources that are not grouped yet, and nothing changes until they apply a suggestion. Existing assignments remain unchanged unless edited.

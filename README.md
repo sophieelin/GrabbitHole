@@ -95,6 +95,30 @@ With `bun run dev` and the frontend's dev server, both reload on their own; with
 
 Settings are in `.env` (copy `.env.example`). Never commit `.env`.
 
+## Run the tests
+
+```sh
+bun run install:all   # once
+bun run test          # every test
+```
+
+Nothing needs setting up first: each test file starts its own in-memory MongoDB, so the tests never touch your data and need no `.env`. The first run downloads a MongoDB binary, which can take a minute.
+
+To run only the concept tests, or one concept's:
+
+```sh
+bun test --timeout 60000 tests/concepts
+bun test --timeout 60000 tests/concepts/Grouping.test.ts
+```
+
+| Folder | What it tests |
+|---|---|
+| `tests/concepts/` | Each concept on its own: every action's effects and each of its refusals, and every query. One file per concept. |
+| `tests/compositions/` | The assembled app: reactions between concepts and each endpoint's answers, including who is allowed to do what. The `-http` files go through the real HTTP server. |
+| `tests/agents/`, `tests/host/` | Claude topic grouping, with a stand-in for the model, so no API key is needed. |
+
+`bun run check` is separate from the tests: it checks each concept's code against its specification in `design/concepts/` and type-checks the backend and frontend.
+
 To let members ask Claude to suggest topic groups, set `ANTHROPIC_API_KEY` (in `.env` on your machine, or as a variable on the deployed app). Without it everything else works and the "Suggest groups" button is hidden. The suggestion code is in `src/agents/` and its route is in `src/host/suggest.ts`.
 
 ## Chrome Extension
@@ -114,23 +138,23 @@ GrabbitHole includes a Chrome extension that records browsing sessions and sends
 
 1. Open the deployed application at https://grabbithole.mit-sdg.dev/ and sign in or register.
 2. Open the GrabbitHole Chrome extension.
-3. In the extension's **Server URL** field, enter:
+3. Open **Server and sign-in** at the bottom of the panel, and in **Server address** enter:
 
    `https://grabbithole.mit-sdg.dev`
 
-4. Save the server setting.
+4. Click **Check sign-in**. It should say "Signed in as" with your username.
 
 The extension is now configured to communicate with the deployed GrabbitHole backend.
 
 ### Using the Extension
 
-1. Start a browsing session from the extension.
-2. Browse websites and follow links as part of your research.
-3. Stop the session when finished.
-4. Use the extension to submit the recorded research graph to an existing project or create a new project.
-5. Open the project in the GrabbitHole web application to view its research graph.
+1. Click **Start session** in the extension.
+2. Browse websites and follow links as part of your research. The panel lists each page as it is recorded.
+3. Click **Save session** when finished. Name the session and choose the project to save it into, or a new project.
+4. Click **Open on the website**. The saved session opens inside its project, drawn as a graph. Only you can see it there.
+5. Remove pages you don't want to share, add notes, then click **Propose to this project**.
 
-**Note:** Contributions submitted to an existing project may require approval from an authorized reviewer before appearing in the shared graph.
+**Note:** In a project with other members, a reviewer accepts the session before it appears in the shared graph. In a project where you are the only member, it is added straight away.
 
 The extension is currently distributed through the repository rather than the Chrome Web Store.
 
@@ -149,10 +173,11 @@ The extension is currently distributed through the repository rather than the Ch
 GrabbitHole currently includes the following application concepts:
 
 - **Registering, Authenticating, and SignIn:** User registration, password authentication, and sign-in sessions.
-- **Sessioning:** Records browsing sessions, visited URLs, and navigation relationships.
+- **Sessioning:** Records browsing sessions, visited URLs, and navigation relationships, and files each saved session in a project.
 - **DiscoveryLinking:** Manages research graphs, sources, connections, notes, and graph merging.
 - **Collaborating:** Manages shared projects, invitations, membership, and reviewer permissions.
-- **Contributing:** Manages proposed changes to shared research graphs, including submission, approval, rejection, and withdrawal at the concept level.
+- **Contributing:** Manages proposed changes to shared research graphs, including submission, approval, rejection, withdrawal, and acknowledging a reviewer's decision.
+- **Grouping:** Organizes a graph's sources into named topic groups.
 
 The application integrates these concepts through sync-engine compositions. The frontend provides the user interface for interacting with research projects and visualizing graph data, while the Chrome extension records browsing activity.
 

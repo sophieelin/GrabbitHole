@@ -263,6 +263,11 @@ async function loadHistory() {
   }
 }
 
+/** A reviewed session may have been proposed, or added straight away when the user is the only member. */
+function sessionReviewed() {
+  void Promise.all([loadGraph(), loadPending(), loadHistory()]);
+}
+
 async function loadPeople() {
   const result = await call("/projects/members", api.projects.members({ project }));
   if (!("failed" in result)) {
@@ -989,7 +994,7 @@ if (failures.length > 0) {
         <button v-if="people" type="button" class="button small" @click="showPeople = true">
           People<span class="tool-count">{{ people.members.length }}</span>
         </button>
-        <ProjectSessions :project="project" @changed="loadPending" />
+        <ProjectSessions :project="project" @changed="sessionReviewed" />
       </div>
     </header>
 

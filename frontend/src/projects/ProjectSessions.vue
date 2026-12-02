@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import type { ProjectId } from "../graph/types.ts";
@@ -37,12 +37,16 @@ function open(row: SessionRow) {
   window.location.hash = projectSessionLink(project, row.browsingSession);
 }
 
-/** Closing the review goes back to the project, whose proposals may have changed. */
 function closeReview() {
   window.location.hash = projectLink(project);
+}
+// However the review is left (its close button, or the link to the project it shows after proposing),
+// the project's graph and proposals may have changed.
+watch(reviewing, (now, before) => {
+  if (now !== null || before === null) return;
   void load();
   emit("changed");
-}
+});
 </script>
 
 <template>
