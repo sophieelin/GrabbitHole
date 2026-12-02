@@ -28,4 +28,18 @@
 - Moved proposing a session to the website; the extension links to the saved session instead.
 - Applied changes straight away in a project whose only member is the proposer, with no review step. This covers sessions, notes, connections and source removals.
 
+**Contribution history, notifications, and clickable connections**
+
+- Added a separate Contributions page with **My contributions** and **Review contributions**. Members see their own proposals, while reviewers can see all proposals, including pending, accepted, and rejected changes.
+- Added contribution history filters, reviewer usernames, and rejection feedback so users can track what happened to their proposals.
+- Let authors withdraw their own pending proposals before review. 
+- Made connection arrows clickable in both graph views. Clicking an arrow darkens it, keeps its two connected sources visible, and fades unrelated nodes and connections.
+- Added a Connection Details panel showing the connected sources, contributors, and notes. Users can navigate to either source and propose adding or removing notes, editing their own notes, or removing the connection.
+- Replaced duplicated connection-editing controls in Source Details with a **View connection** button that opens the new panel.
+- Added contribution notifications: the Contributions button shows a combined count of unread reviewer decisions and pending review tasks. Reviewers also see their own pending proposals in this count.
+- Added **New** indicators, an Unread filter, and **Mark as seen** for accepted or rejected proposals. Acknowledgments persist after refreshing, and self-reviewed proposals do not generate unread notifications.
+- Extended the Contributing concept with acknowledgment state and added `/projects/contributions/acknowledge`, with permission checks so only the original author can acknowledge a decision.
+- Added backend tests for contribution history, withdrawal, and notification permissions, and verified the notification workflow using separate reviewer and member accounts.
+
 ### Remaining work
+- Perform final usability testing and fix any remaining interface inconsistencies or bugs across different screen sizes.

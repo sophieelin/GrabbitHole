@@ -347,15 +347,16 @@ external Item
 external Change
 
 Status is PENDING or ACCEPTED or REJECTED or WITHDRAWN
+Seen is TRUE or FALSE
 ```
 
 **Purpose**
 
-Allow users to propose changes to shared work while preventing unapproved modifications.
+Allow users to propose changes to shared work while preventing unapproved modifications, and preserve the history and review outcomes of contributions.
 
 **Principle**
 
-A user proposes a change to someone else's work. An authorized reviewer can accept the proposal, incorporating the change into the original work, or reject it, leaving the original unchanged.
+A project member proposes a change to a shared research graph. An authorized reviewer accepts or rejects the proposal, optionally providing a rejection reason. The proposer can track the proposal's status, view reviewer feedback, and acknowledge the decision. Reviewers can also submit proposals themselves.
 
 **State**
 
@@ -367,6 +368,7 @@ a set of Proposals with
   a status Status
   an optional reviewer User
   an optional reason String
+  a seen Seen
 ```
 
 **Actions**
@@ -380,6 +382,7 @@ propose(user: User, target: Item, change: Change):
       target set to target
       change set to change
       status set to PENDING
+      seen set to FALSE
     return proposal
 
 accept(proposal: Proposal, reviewer: User)
@@ -389,6 +392,8 @@ accept(proposal: Proposal, reviewer: User)
   then
     set proposal's status to ACCEPTED
     set reviewer to the given reviewer
+    set seen to TRUE if reviewer is the proposer,
+      otherwise FALSE
 
 reject(proposal: Proposal, reviewer: User, reason: String)
   where
@@ -398,6 +403,8 @@ reject(proposal: Proposal, reviewer: User, reason: String)
     set proposal's status to REJECTED
     set reviewer to the given reviewer
     set reason to the given reason
+    set seen to TRUE if reviewer is the proposer,
+      otherwise FALSE
 
 withdraw(proposal: Proposal, user: User)
   where
@@ -406,6 +413,30 @@ withdraw(proposal: Proposal, user: User)
     user is the proposer
   then
     set proposal's status to WITHDRAWN
+    set seen to TRUE
+
+acknowledge(proposal: Proposal, user: User)
+  where
+    proposal exists
+    user is the proposer
+    proposal's status is ACCEPTED or REJECTED
+  then
+    set proposal's seen to TRUE
+```
+
+**Queries**
+
+```text
+_proposal(proposal: Proposal)
+  returns proposal details including status,
+    reviewer, reason, and seen
+
+_pending(target: Item)
+  returns pending proposals for the target
+
+_proposals(target: Item)
+  returns proposal history including status,
+    reviewer, reason, and seen
 ```
 
 **Notes**
