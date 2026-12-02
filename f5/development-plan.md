@@ -18,7 +18,7 @@
 - Corrected HTTP error handling to return 404 for missing targets or proposals and 409 for already-reviewed proposals or duplicate connections instead of 500 errors.
 - Added regression tests covering stale proposals, bulk and single-source removal, HTTP responses, permissions, and valid proposal operations.
 
-**Browsing sessions and the extension**
+**Browsing sessions and the extension** (Sophie)
 
 - Replaced the extension's Stop button with "Save session", which names the session and saves it into one of the user's projects. A refused save is shown instead of being reported as saved.
 - Showed page titles instead of URLs in the extension's page list, with the URL revealed on hover and copied on click.
@@ -28,7 +28,7 @@
 - Moved proposing a session to the website; the extension links to the saved session instead.
 - Applied changes straight away in a project whose only member is the proposer, with no review step. This covers sessions, notes, connections and source removals.
 
-**Contribution history, notifications, and clickable connections**
+**Contribution history, notifications, and clickable connections** (Amber)
 
 - Added a separate Contributions page with **My contributions** and **Review contributions**. Members see their own proposals, while reviewers can see all proposals, including pending, accepted, and rejected changes.
 - Added contribution history filters, reviewer usernames, and rejection feedback so users can track what happened to their proposals.
