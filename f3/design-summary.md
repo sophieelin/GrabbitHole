@@ -4,15 +4,15 @@
 
 Grabbithole is a collaborative research platform that helps users preserve, organize, and build upon their paths of internet discoveries. Rather than simply saving bookmarks, the app records how users navigate between sources and allows them to share the reasoning behind those connections.
 
-Our design centers around five concepts:
+Our design centers around five concepts, alongside the Registering, Authenticating, and SignIn concepts that handle accounts:
 
 - **Sessioning** records visited URLs and the connections between them through the browser extension, including links opened in different tabs.
 - **DiscoveryLinking** manages research graphs, including sources, connections, notes, and contributor attribution. Each browsing session produces a preliminary graph that users can review and edit before incorporating it into a project.
-- **Grouping** organizes sources into topic groups. When new sources are added to a project's main graph, an LLM suggests existing or new groups for them. Previous group assignments remain unchanged unless manually edited.
+- **Grouping** organizes sources into topic groups. Members group sources by hand, and can ask an LLM to suggest existing or new groups for the sources that are not grouped yet. Previous group assignments remain unchanged unless manually edited.
 - **Contributing** allows researchers to propose changes to shared project graphs, including merging preliminary graphs, editing notes, and modifying connections. These changes are only applied after approval.
 - **Collaborating** manages project membership and permissions, determining which users are authorized to review contributions.
 
-These concepts work together to support collaborative research. When a user starts a browsing session, `Sessioning` records their activity while `DiscoveryLinking` builds a preliminary graph. Users can review and edit this graph before proposing to add it to a shared project. `Contributing` manages the proposal, while `Collaborating` determines who can approve or reject it. Once approved, `DiscoveryLinking` incorporates the changes into the main graph, and `Grouping` organizes the newly added sources into the existing topic hierarchy.
+These concepts work together to support collaborative research. When a user starts a browsing session, `Sessioning` records their activity while `DiscoveryLinking` builds a preliminary graph. Users can review and edit this graph before proposing to add it to a shared project. `Contributing` manages the proposal, while `Collaborating` determines who can approve or reject it. Once approved, `DiscoveryLinking` incorporates the changes into the main graph, and members sort the newly added sources into topic groups with `Grouping`, by hand or from an LLM's suggestions.
 
 When graphs are merged, sources with matching URLs are combined into the same node while preserving their connections, notes, and contributor attribution. This allows multiple researchers to contribute to a shared understanding of a topic without losing the original paths of discovery.
 

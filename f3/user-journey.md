@@ -22,13 +22,13 @@ At the start of his research session, Dylan clicks **Start session** in the Grab
 
 He first opens a news article about Roman concrete, then follows a link to a museum page about the Pantheon. From there, he clicks onto a materials science paper on lime clasts. Each time he opens a new page, it is added to his preliminary graph as a source, and each link he follows becomes a connection between two sources: from article to museum page, then from museum page to paper.
 
-He notices that the paper mentions volcanic ash, which he finds interesting. Dylan goes back to the museum page and follows a different link to a page about Pozzuoli ash. The ash page branches off the museum page, and he adds a quick note to the ash page: *"Might explain the self-healing. Come back to this."* 
+He notices that the paper mentions volcanic ash, which he finds interesting. Dylan goes back to the museum page and follows a different link to a page about Pozzuoli ash. The ash page branches off the museum page.
 
-Halfway through, he checks a TikTok video a friend sent him. At the end, he clicks **Stop session**.
+Halfway through, he checks a TikTok video a friend sent him. At the end, he clicks **Save session**, names the session "Lime clasts and ash," and saves it into the Roman Concrete project. Only he can see it there until he proposes it.
 
 ### 3. Reviewing before sharing
 
-Grabbithole shows Dylan his preliminary graph: fourteen sources and the connections between them. Before anyone else sees it, he removes the irrelevant clutter: the TikTok video, the login pages, etc. He adds a note to the connection between the museum page and the paper (*"The museum page cites this as the source for the lime clast theory"*)
+On the project's page, Dylan opens the session from **Saved sessions**. Grabbithole shows him his preliminary graph: fourteen sources and the connections between them. Before anyone else sees it, he removes the irrelevant clutter: the TikTok video, the login pages, etc. He adds a quick note to the ash page: *"Might explain the self-healing. Come back to this."*
 
 When the graph looks right, he proposes merging it into the project's main graph. Since he is a reviewer, he can technically approve his own proposal, but he decides to let the others check it first.
 
@@ -36,7 +36,7 @@ When the graph looks right, he proposes merging it into the project's main graph
 
 Later, Marcus sees the pending proposal, looks over Dylan's sources and notes, and accepts it. Grabbithole checks that he is a reviewer, then merges Dylan's preliminary graph into the main graph. Jordan had already added the same museum page on Monday, so the two become a single node that keeps both of their notes and lists both of them as contributors. The main graph now shows that both research paths run through that page.
 
-As Dylan's new sources join the main graph, the AI sorts them into topic groups. His lime clast paper goes into the existing "Lime clasts" group that was initially formed with Jordan's research, and Grabbithole creates a new "Volcanic ash" group for the ash page. The museum page was already in the main graph, so its group doesn't change. Dylan thinks a specific article belongs to "History" rather than "Volcanic ash," so he manually moves it himself. 
+Dylan's new sources join the main graph without a group. He clicks **Suggest groups**, and the AI proposes where they could go: his lime clast paper in the existing "Lime clasts" group that was initially formed with Jordan's research, and a new "Volcanic ash" group for the ash page. Nothing changes until he applies the suggestion. The museum page was already in the main graph, so its group doesn't change. Dylan thinks a specific article belongs to "History" rather than "Volcanic ash," so he manually moves it himself. He also proposes a note on the connection between the museum page and the paper (*"The museum page cites this as the source for the lime clast theory"*), which Marcus accepts.
 
 ### 5. Small fixes from teammates
 
@@ -48,7 +48,7 @@ Marcus later notices a dead link in the main graph and proposes removing that so
 
 ### 6. The check-in
 
-When the group checks in later, no one needs to explain their research from memory. The group opens the main graph and sees all the different research paths, organized by topic group. Jordan sees Dylan's "ruled out" note on a 1998 article that he was planning on reading and skips it, saving himself the hour he would have spent reading it. He also sees that Dylan's lime clast paper connects to a historical source he found, which gives him an idea for how to link their two sections.
+When the group checks in later, no one needs to explain their research from memory. The group opens the main graph and sees all the different research paths, organized by topic group in one view and by the path each person followed in the other. Jordan sees Dylan's "ruled out" note on a 1998 article that he was planning on reading and skips it, saving himself the hour he would have spent reading it. He also sees that Dylan's lime clast paper connects to a historical source he found, which gives him an idea for how to link their two sections.
 
 ### 7. Coming back after midterms
 
