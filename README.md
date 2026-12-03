@@ -44,6 +44,10 @@ The web application is publicly deployed. The companion Chrome extension must be
 
 [Watch our F4 Alpha Demo on YouTube](https://youtu.be/6xoLLmk5ZkQ)
 
+### F5 Beta Demo Video
+
+[Watch our F5 Beta Demo on YouTube](https://youtu.be/aC8U5uitHPo?is=YxOOtV72Eo7OBGcV)
+
 ## Run it
 
 You need [Bun](https://bun.sh) 1.3 or later.
