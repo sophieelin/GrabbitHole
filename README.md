@@ -25,6 +25,7 @@
 # F5
 
 - [Updated Development Plan](f5/development-plan.md)
+- [Beta Demo Video](https://youtu.be/aC8U5uitHPo)
 
 
 # The app
@@ -39,6 +40,10 @@ GrabbitHole allows researchers to record browsing sessions, visualize sources an
 
 The web application is publicly deployed. The companion Chrome extension must be installed separately using the instructions below.
 
+
+### F5 Beta Demo Video
+
+[Watch our F5 Beta Demo on YouTube](https://youtu.be/aC8U5uitHPo)
 
 ### F4 Alpha Demo Video
 
