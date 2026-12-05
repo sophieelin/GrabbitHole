@@ -414,6 +414,55 @@ const RemoveConnection = endpoint(
 );
 
 /**
+ * The session's owner writes a note on one of the session's connections while reviewing it, saying
+ * why one page led to the other. The connection is named by its id, as the session's graph gives
+ * it. The note is the session graph's own, so merging the graph brings it into the project.
+ */
+const AddConnectionNote = endpoint(
+  "/sessions/add-connection-note",
+  ({ session, user, browsingSession, connection, text, graph, note }) =>
+    receive({ session, browsingSession, connection, text })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._connection({ connection }).is({ graph }),
+        )
+          .then(DiscoveryLinking.addNoteToConnection({ connection, author: user, text }).responds({ note }))
+          .then(respond({ note }))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          no(DiscoveryLinking._connection({ connection }).is({ graph })),
+        )
+          .then(respond({ error: "CONNECTION_NOT_IN_GRAPH" }))
+          .named("notInGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
+/**
  * The session's owner reads the session's graph, in the same shape as a project's main graph. The
  * caller names the session, never a graph, so only the owner's own session graph can be read here.
  */
@@ -501,5 +550,5 @@ const AddNote = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, ListSessions, ListProjectSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, AddConnectionNote, ListSessions, ListProjectSessions, GetSessionGraph },
 };

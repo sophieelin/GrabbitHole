@@ -307,6 +307,59 @@ describe("Writing a note on a session's page", () => {
   });
 });
 
+describe("Writing a note on a session's connection", () => {
+  /** Starts a session where the researcher followed a link from the article to the museum. */
+  async function linked() {
+    const app = await setup();
+    const browsingSession = await app.start();
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await app.api["/sessions/visit"]({ session: app.researcher.session, browsingSession, url: MUSEUM, sourceUrl: ARTICLE }));
+    await app.graphOf(browsingSession);
+    const { graph } = ok(await app.api["/sessions/graph"]({ session: app.researcher.session, browsingSession }));
+    return { ...app, browsingSession, connection: graph.connections[0].connection };
+  }
+
+  test("the owner's note is on the connection, and comes into the project when the session is merged", async () => {
+    const { api, application, researcher, browsingSession, connection } = await linked();
+
+    ok(
+      await api["/sessions/add-connection-note"]({
+        session: researcher.session,
+        browsingSession,
+        connection,
+        text: "The museum page cites this article",
+      }),
+    );
+
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.connections.map(({ notes }) => notes.map(({ text }) => text))).toEqual([
+      ["The museum page cites this article"],
+    ]);
+
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman concrete" }));
+    const { proposal } = ok(await api["/projects/contributions/submit"]({ session: researcher.session, project, other: graph.graph }));
+    ok(await api["/projects/contributions/accept"]({ session: researcher.session, proposal }));
+    await application.whenIdle();
+    const merged = ok(await api["/projects/graph"]({ session: researcher.session, project })).graph;
+    expect(merged.connections.flatMap(({ notes }) => notes.map(({ text }) => text))).toEqual([
+      "The museum page cites this article",
+    ]);
+  });
+
+  test("only the owner can write one, and only on their own session's connection", async () => {
+    const { api, researcher, other, browsingSession, connection, start } = await linked();
+    const elsewhere = await start();
+    const note = (session: typeof researcher.session, into: Session) =>
+      api["/sessions/add-connection-note"]({ session, browsingSession: into, connection, text: "A note" });
+
+    expect(await note(other.session, browsingSession)).toEqual({ error: "FORBIDDEN" });
+    expect(await note(researcher.session, elsewhere)).toEqual({ error: "CONNECTION_NOT_IN_GRAPH" });
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.connections.flatMap(({ notes }) => notes)).toEqual([]);
+  });
+});
+
 describe("Removing a connection from a session", () => {
   /** Starts a session where the researcher followed a link from the article to the museum. */
   async function linked() {
