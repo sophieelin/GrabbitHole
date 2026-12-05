@@ -37,9 +37,8 @@ Before the studies, we created a project called **Caffeine and Sleep**. Record t
 
 **Notes:**
 
-- On Biological half-life (4): "Caffeine's half-life is about 5 hours, so an afternoon coffee is still in your body at bedtime." Task 8 asks about it.
+- On Biological half-life (4): "Caffeine's half-life is about 5 hours, so an afternoon coffee is still in your body at bedtime." 
 - On the connection Circadian rhythm → Melatonin (6 → 7): "Melatonin is the hormone that tells your body it's night."
-- Don't connect Caffeine-induced sleep disorder and Sleep cycle (10 and 11). In Task 10 the participant links them and writes the note.
 
 **Members:** invite the participant's username and make them a reviewer. Don't accept the invitation for them.
 
