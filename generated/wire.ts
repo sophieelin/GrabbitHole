@@ -489,6 +489,18 @@ export type GrabbitHoleWire = {
     output: Record<string, never>;
     error: { error: AppWideError | "CONNECTION_EXISTS" | "FORBIDDEN" | "GRAPH_NOT_FOUND" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "PAGE_NOT_FOUND" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" | "SOURCE_NOT_IN_GRAPH" };
   };
+  "/sessions/add-connection-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "connection": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_connection"]>[0], ["connection"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>[0], ["connection"]>]>>;
+      "session": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["SignIn"]["use"]>[0], ["session"]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>[0], ["text"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>>, ["note"]>>;
+    };
+    error: { error: AppWideError | "CONNECTION_NOT_FOUND" | "CONNECTION_NOT_IN_GRAPH" | "FORBIDDEN" | "INVALID_INPUT" | "NOT_SIGNED_IN" | "SESSION_GRAPH_NOT_FOUND" | "SESSION_NOT_FOUND" };
+  };
   "/sessions/add-note": {
     input: {
       "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
@@ -1053,6 +1065,17 @@ export type GrabbitHoleWireHttp = {
     };
     output: Record<string, never>;
     error: { error: HttpAppWideError | "CONFLICT" | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
+  };
+  "/sessions/add-connection-note": {
+    input: {
+      "browsingSession": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["Sessioning"]["_session"]>[0], ["session"]>>;
+      "connection": Jsonify<OneOf<[AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["_connection"]>[0], ["connection"]>, AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>[0], ["connection"]>]>>;
+      "text": Jsonify<AtPath<Parameters<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>[0], ["text"]>>;
+    };
+    output: {
+      "note": Jsonify<AtPath<Awaited<ReturnType<(typeof ApplicationConceptSet.concepts)["DiscoveryLinking"]["addNoteToConnection"]>>, ["note"]>>;
+    };
+    error: { error: HttpAppWideError | "FORBIDDEN" | "INTERNAL_ERROR" | "INVALID_REQUEST" | "NOT_FOUND" | "UNAUTHORIZED" };
   };
   "/sessions/add-note": {
     input: {

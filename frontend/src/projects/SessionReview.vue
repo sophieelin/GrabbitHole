@@ -18,7 +18,9 @@ type ConnectionId = Connection["connection"];
  * One saved browsing session, reviewed on its own before it reaches a project. Its graph is drawn
  * by the same canvas as a project's, along the paths taken. Clicking a page shows where it came
  * from and where it leads: a connection can be removed, a new one added by clicking "Connect to…"
- * and then the other page, and the page itself removed, and notes can be written on it. These edits
+ * and then the other page, and the page itself removed, and notes can be written on it. Clicking a
+ * connection, in the graph or beside a page, shows its two pages and lets a note be written on it,
+ * saying why one page led to the other. These edits
  * change only the session's own graph, and its notes go with it when it is proposed. When it looks right, it is proposed to one of the user's projects, or to a new one.
  */
 /** `project`, when given, is the project the session was saved into: it is proposed there only. */
@@ -94,9 +96,27 @@ function onSelect(source: SourceId | null) {
     return;
   }
   selectedId.value = source;
+  selectedConnectionId.value = null;
+}
+
+/** The connection clicked in the graph or beside a page, shown in the panel instead of a page. */
+const selectedConnectionId = ref<ConnectionId | null>(null);
+const selectedConnection = computed(
+  () => graph.value?.connections.find(({ connection }) => connection === selectedConnectionId.value) ?? null,
+);
+function selectConnection(connection: ConnectionId) {
+  connectingFrom.value = null;
+  selectedConnectionId.value = selectedConnectionId.value === connection ? null : connection;
+  if (selectedConnectionId.value !== null) selectedId.value = null;
+}
+/** Back from a connection to one of its pages. */
+function showPage(source: SourceId) {
+  selectedConnectionId.value = null;
+  selectedId.value = source;
 }
 
 function removeConnection(connection: ConnectionId) {
+  if (selectedConnectionId.value === connection) selectedConnectionId.value = null;
   void edit(() => call("/sessions/remove-connection", api.sessions["remove-connection"]({ browsingSession, connection })));
 }
 
@@ -107,6 +127,17 @@ function addNote(source: Source) {
   if (text === "") return;
   noteDraft.value = "";
   void edit(() => call("/sessions/add-note", api.sessions["add-note"]({ browsingSession, url: source.url, text })));
+}
+
+/** The note being written on the selected connection. Merging the session brings it into the project too. */
+const connectionNoteDraft = ref("");
+function addConnectionNote(connection: ConnectionId) {
+  const text = connectionNoteDraft.value.trim();
+  if (text === "") return;
+  connectionNoteDraft.value = "";
+  void edit(() =>
+    call("/sessions/add-connection-note", api.sessions["add-connection-note"]({ browsingSession, connection, text })),
+  );
 }
 
 function removePage(source: Source) {
@@ -182,13 +213,14 @@ async function propose() {
           v-else
           :graph="graph"
           :selected="selectedId"
-          :selected-connection="null"
+          :selected-connection="selectedConnectionId"
           :groups="noGroups"
           :group-of="noGroupOf"
           mode="path"
           :selecting="false"
           :picked="nonePicked"
           @select="onSelect"
+          @select-connection="selectConnection"
         />
         <p v-if="connectingFrom" class="connecting" role="status">
           Click the page to connect “{{ nameOf(connectingFrom) }}” to.
@@ -205,7 +237,10 @@ async function propose() {
           <p v-if="cameFrom.length === 0" class="quiet">Nothing; this page was opened directly.</p>
           <ul v-else class="links">
             <li v-for="row in cameFrom" :key="row.connection">
-              <span>{{ nameOf(sourceById.get(row.source)) }}</span>
+              <span>{{ nameOf(sourceById.get(row.source)) }}<small v-if="row.notes.length > 0" class="note-count"> · {{ row.notes.length === 1 ? "1 note" : `${row.notes.length} notes` }}</small></span>
+              <button type="button" class="icon-button" :disabled="busy" aria-label="Write a note on this connection" title="Write a note on this connection" @click="selectConnection(row.connection)">
+                <Icon name="pencil" :size="14" />
+              </button>
               <button type="button" class="icon-button" :disabled="busy" aria-label="Remove this connection" title="Remove this connection" @click="removeConnection(row.connection)">
                 <Icon name="close" :size="14" />
               </button>
@@ -216,7 +251,10 @@ async function propose() {
           <p v-if="leadsTo.length === 0" class="quiet">Nothing yet.</p>
           <ul v-else class="links">
             <li v-for="row in leadsTo" :key="row.connection">
-              <span>{{ nameOf(sourceById.get(row.destination)) }}</span>
+              <span>{{ nameOf(sourceById.get(row.destination)) }}<small v-if="row.notes.length > 0" class="note-count"> · {{ row.notes.length === 1 ? "1 note" : `${row.notes.length} notes` }}</small></span>
+              <button type="button" class="icon-button" :disabled="busy" aria-label="Write a note on this connection" title="Write a note on this connection" @click="selectConnection(row.connection)">
+                <Icon name="pencil" :size="14" />
+              </button>
               <button type="button" class="icon-button" :disabled="busy" aria-label="Remove this connection" title="Remove this connection" @click="removeConnection(row.connection)">
                 <Icon name="close" :size="14" />
               </button>
@@ -242,8 +280,41 @@ async function propose() {
             </button>
           </div>
         </template>
+        <template v-else-if="selectedConnection">
+          <h3 class="page-name">Connection</h3>
+          <ul class="links">
+            <li>
+              <button type="button" class="text-button page-link" @click="showPage(selectedConnection.source)">
+                {{ nameOf(sourceById.get(selectedConnection.source)) }}
+              </button>
+            </li>
+            <li class="arrow" aria-hidden="true">led to</li>
+            <li>
+              <button type="button" class="text-button page-link" @click="showPage(selectedConnection.destination)">
+                {{ nameOf(sourceById.get(selectedConnection.destination)) }}
+              </button>
+            </li>
+          </ul>
+
+          <h4>Notes</h4>
+          <p v-if="selectedConnection.notes.length === 0" class="quiet">No notes yet. They go with the session when it is proposed.</p>
+          <ul v-else class="notes">
+            <li v-for="note in selectedConnection.notes" :key="note.note">{{ note.text }}</li>
+          </ul>
+          <form class="add-note" @submit.prevent="addConnectionNote(selectedConnection.connection)">
+            <textarea v-model="connectionNoteDraft" rows="2" maxlength="2000" placeholder="Why did one page lead to the other?" aria-label="New note on this connection"></textarea>
+            <button type="submit" class="button outline" :disabled="busy || connectionNoteDraft.trim() === ''">Add note</button>
+          </form>
+
+          <div class="page-actions">
+            <button type="button" class="button danger" :disabled="busy" @click="removeConnection(selectedConnection.connection)">
+              <Icon name="trash" :size="16" />Remove connection
+            </button>
+          </div>
+        </template>
         <p v-else class="quiet">
           Click a page in the graph to see where it came from and where it leads, connect it to another page, or remove it.
+          Click a connection to write a note on it.
         </p>
       </aside>
     </div>
@@ -373,6 +444,7 @@ h4 {
   font-size: var(--text-sm);
 }
 .links span {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -380,6 +452,19 @@ h4 {
   flex: none;
   width: 26px;
   height: 26px;
+}
+.note-count {
+  color: var(--color-text-muted);
+}
+.page-link {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.links .arrow {
+  border: none;
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
 }
 .notes {
   list-style: none;
