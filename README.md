@@ -28,6 +28,14 @@
 - [Beta Demo Video](https://youtu.be/aC8U5uitHPo)
 
 
+# F6
+
+- [User Study Task List](user-study/tasks.md)
+- [User Study 1 Report](user-study/report-1.md)
+- [User Study 2 Report](user-study/report-2.md)
+- [Summary of Lessons](user-study/lessons.md)
+
+
 # The app
 
 GrabbitHole is built on [sync-engine](https://github.com/mit-sdg/sync-engine), with a Vue frontend. The code started as a copy of [ConceptBox](https://github.com/mit-sdg/conceptbox), the course's example app (MIT license, in `LICENSE-conceptbox`), cut down to signing in, with our own concepts added on top.
@@ -48,10 +56,6 @@ The web application is publicly deployed. The companion Chrome extension must be
 ### F4 Alpha Demo Video
 
 [Watch our F4 Alpha Demo on YouTube](https://youtu.be/6xoLLmk5ZkQ)
-
-### F5 Beta Demo Video
-
-[Watch our F5 Beta Demo on YouTube](https://youtu.be/aC8U5uitHPo?is=YxOOtV72Eo7OBGcV)
 
 ## Run it
 
