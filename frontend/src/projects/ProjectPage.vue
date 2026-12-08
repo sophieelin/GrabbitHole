@@ -124,6 +124,8 @@ onBeforeUnmount(() => {
 
 const pending = ref<PendingProposal[]>([]);
 const people = ref<{ owner: UserId; members: Member[]; reviewers: UserId[] } | null>(null);
+/** Optional contributor filter for the research graph. */
+const contributorFilter = ref<UserId | null>(null);
 const showPeople = ref(false);
 const groups = ref<Group[]>([]);
 const showGroups = ref(false);
@@ -1088,6 +1090,7 @@ if (failures.length > 0) {
           <GraphCanvas
             ref="canvas"
             :graph="graph"
+            :contributor-filter="contributorFilter"
             :selected="selectedId"
             :selected-connection="selectedConnectionId"
             :groups="groupStyles"
@@ -1181,10 +1184,40 @@ if (failures.length > 0) {
 </p>
 
 
-          <div class="views segmented" role="group" aria-label="View">
+
+<div class="graph-controls">
+<div
+  v-if="people && people.members.length > 1"
+  class="contributor-filter"
+>
+  <label for="contributor-filter">
+    Filter by contributor
+  </label>
+
+  <div class="contributor-select">
+    <select
+      id="contributor-filter"
+      v-model="contributorFilter"
+    >
+      <option :value="null">All contributors</option>
+
+      <option
+        v-for="member in people.members"
+        :key="member.user"
+        :value="member.user"
+      >
+        {{ member.username }}
+      </option>
+    </select>
+
+    <span class="contributor-chevron" aria-hidden="true"></span>
+  </div>
+</div>
+<div class="views segmented" role="group" aria-label="View">
             <button type="button" :class="{ on: mode === 'group' }" :aria-pressed="mode === 'group'" @click="mode = 'group'">By group</button>
             <button type="button" :class="{ on: mode === 'path' }" :aria-pressed="mode === 'path'" @click="mode = 'path'">By path</button>
           </div>
+</div>
           <div class="corner">
           <button
             type="button"
@@ -1639,9 +1672,8 @@ h1 {
   container-type: inline-size;
 }
 .views {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
+
+
   background: var(--color-surface-muted);
 }
 /* The bottom right corner: the selection mode switch, then zoom. */
@@ -2044,6 +2076,83 @@ h1 {
   opacity: 0;
 }
 
+
+.contributor-filter {
+
+
+  z-index: 10;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  box-sizing: border-box;
+  padding-right: 16px;
+}
+
+.contributor-filter label {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  line-height: 1;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.contributor-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 160px;
+  height: 36px;
+}
+
+.contributor-select select {
+  width: 100%;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 34px 0 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: normal;
+  cursor: pointer;
+}
+
+.contributor-filter::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1px;
+  height: 24px;
+  background: var(--color-border);
+  transform: translateY(-50%);
+}
+
+.contributor-chevron {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+
+  border-right: 1.5px solid var(--color-text-muted);
+  border-bottom: 1.5px solid var(--color-text-muted);
+
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+
+
 @media (prefers-reduced-motion: reduce) {
   .connection-toast-enter-active,
   .connection-toast-leave-active {
@@ -2051,5 +2160,43 @@ h1 {
   }
 }
 
+
+
+/* Align contributor filtering and graph view controls together. */
+.graph-controls {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.graph-controls .contributor-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 16px;
+  border-right: none;
+}
+
+.graph-controls .contributor-filter::after {
+  content: "";
+  position: static;
+  display: block;
+  width: 1px;
+  height: 24px;
+  margin-left: 6px;
+  background: var(--color-border);
+  transform: none;
+}
+
+.graph-controls .views {
+  position: static;
+  display: flex;
+  align-items: center;
+  background: var(--color-surface-muted);
+}
 
 </style>
