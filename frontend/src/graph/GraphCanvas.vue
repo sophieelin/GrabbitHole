@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { shortName } from "./labels.ts";
 import { copySourceUrl, openSource, webAddress } from "./sourceActions.ts";
 import Icon from "../reusable/ui/Icon.vue";
-import type { Connection, GroupId, GroupStyle, ResearchGraph, Source, SourceId } from "./types.ts";
+import type { Connection, GroupId, GroupStyle, ResearchGraph, Source, SourceId, UserId } from "./types.ts";
 
 type ConnectionId = Connection["connection"];
 
@@ -36,6 +36,7 @@ const props = defineProps<{
   graph: ResearchGraph;
   selected: SourceId | null;
   selectedConnection: ConnectionId | null;
+  contributorFilter: UserId | null;
   /** The groups in the order they were made. */
   groups: GroupStyle[];
   /** The group each grouped source is in. */
@@ -326,6 +327,34 @@ const activeConnection = computed(() =>
     (row) => row.connection === props.selectedConnection,
   ) ?? null,
 );
+
+
+/** Sources contributed by the selected collaborator. */
+const contributorSources = computed(() => {
+  if (props.contributorFilter === null) return null;
+
+  return new Set(
+    props.graph.sources
+      .filter((source) =>
+        source.contributors.some(
+          (contributor) => contributor.user === props.contributorFilter
+        )
+      )
+      .map((source) => source.source)
+  );
+});
+
+const contributorFaded = (source: SourceId) =>
+  contributorSources.value !== null &&
+  !contributorSources.value.has(source);
+
+
+const contributorConnectionFaded = (connection: Connection) =>
+  props.contributorFilter !== null &&
+  !connection.contributors.some(
+    (contributor) => contributor.user === props.contributorFilter
+  );
+
 
 const near = computed(() => {
   const found = new Set<SourceId>();
@@ -780,8 +809,8 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
     :class="{
       active: connectionActive(link.connection),
       faded:
-        hasSelection &&
-        !connectionHighlighted(link.connection),
+  (hasSelection && !connectionHighlighted(link.connection)) ||
+  contributorConnectionFaded(link.connection),
       disabled: selecting,
     }"
   >
@@ -831,7 +860,18 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
           v-for="cluster in layout.clusters"
           :key="cluster.key"
           class="label"
-          :class="{ faded: hasSelection && !cluster.pills.some((pill) => near.has(pill.source.source)), grouped: cluster.key !== '' }"
+          
+:class="{
+  faded:
+    (hasSelection &&
+      !cluster.pills.some((pill) => near.has(pill.source.source))) ||
+    (contributorSources !== null &&
+      !cluster.pills.some((pill) =>
+        contributorSources?.has(pill.source.source)
+      )),
+  grouped: cluster.key !== ''
+}"
+
           @contextmenu.prevent="openGroupMenu($event, cluster)"
           :style="{ left: `${cluster.x}px`, top: `${cluster.y}px`, color: cluster.ink }"
         >
@@ -863,7 +903,9 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
             arrived: pill.source.source === arrived,
             targeted: menu?.kind === 'source' && pill.source.source === menu.source,
             picked: selecting && picked.has(pill.source.source),
-            faded: hasSelection && !near.has(pill.source.source),
+            faded:
+              (hasSelection && !near.has(pill.source.source)) ||
+              contributorFaded(pill.source.source),
           }"
           :style="{
             left: `${pill.x - pill.width / 2}px`,

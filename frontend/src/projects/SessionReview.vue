@@ -210,6 +210,7 @@ async function propose() {
       <div class="drawing" @contextmenu.capture.prevent.stop>
         <p v-if="graph.sources.length === 0" class="quiet empty">This session has no pages.</p>
         <GraphCanvas
+          :contributor-filter="null"
           v-else
           :graph="graph"
           :selected="selectedId"
