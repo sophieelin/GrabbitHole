@@ -555,7 +555,10 @@ let statusTimer: ReturnType<typeof setTimeout> | undefined;
 function say(text: string, failed = false) {
   clearTimeout(statusTimer);
   selectionStatus.value = { text, failed };
-  statusTimer = setTimeout(() => (selectionStatus.value = null), failed ? 6000 : 3000);
+  statusTimer = setTimeout(
+  () => (selectionStatus.value = null),
+  3000
+);
 }
 const sourcesWord = (count: number) => `${count} ${count === 1 ? "source" : "sources"}`;
 
@@ -595,14 +598,76 @@ const pickedSources = computed(() => {
 /** Propose a directed connection between two selected sources. */
 const connecting = ref(false);
 const connectionFrom = ref<SourceId | null>(null);
-const connectionTo = ref<SourceId | null>(null);
+const connectionTo = ref<SourceId | null>(null); 
 
-function askConnection() {
-  if (pickedSources.value.length !== 2) return;
 
-  connectionFrom.value = pickedSources.value[0]!.source;
-  connectionTo.value = pickedSources.value[1]!.source;
+const choosingConnectionDestination = ref(false);
+const startedFromSourcePanel = ref(false);
+
+
+function startConnectTo(source: SourceId) {
+  if (busy.value || selecting.value) return;
+
+  selectedConnectionId.value = null;
+  selectedId.value = source;
+
+  connectionFrom.value = source;
+  connectionTo.value = null;
+  connecting.value = false;
+  choosingConnectionDestination.value = true;
+  startedFromSourcePanel.value = true;
+  selectionStatus.value = null;
+}
+
+
+
+
+function chooseConnectionDestination(source: SourceId | null) {
+  if (!choosingConnectionDestination.value || source === null) return;
+
+  const from = connectionFrom.value;
+  if (from === null) return;
+
+  if (source === from) {
+    say("A source can't connect to itself.", true);
+    return;
+  }
+
+  const exists = graph.value?.connections.some(
+    (connection) =>
+      connection.source === from &&
+      connection.destination === source
+  );
+
+  if (exists) {
+    say("A connection already exists.", true);
+    return;
+  }
+
+  connectionTo.value = source;
+  choosingConnectionDestination.value = false;
   connecting.value = true;
+}
+
+
+function backToChoosingDestination() {
+  connecting.value = false;
+  connectionTo.value = null;
+
+  if (startedFromSourcePanel.value && connectionFrom.value !== null) {
+    choosingConnectionDestination.value = true;
+  } else {
+    cancelConnection();
+  }
+}
+
+
+
+function cancelConnectTo() {
+  choosingConnectionDestination.value = false;
+  startedFromSourcePanel.value = false;
+  selectionStatus.value = null;
+  cancelConnection();
 }
 
 function cancelConnection() {
@@ -654,6 +719,18 @@ watch(graph, (now) => {
 
 // Escape leaves selection mode, unless a dialog or menu (such as the toolbar's Remove menu) is open and takes the key itself.
 function onKey(event: KeyboardEvent) {
+
+if (
+  event.key === "Escape" &&
+  choosingConnectionDestination.value &&
+  !connecting.value &&
+  !event.defaultPrevented
+) {
+  event.preventDefault();
+  cancelConnectTo();
+  return;
+}
+
   if (event.key !== "Escape" || !selecting.value || event.defaultPrevented) return;
   if (document.querySelector("dialog[open]") !== null) return;
   // The Escape that closes an open menu is that menu's. This listens while the event comes down to it (capture), so the menu is still open here.
@@ -1018,7 +1095,7 @@ if (failures.length > 0) {
             :mode="mode"
             :selecting="selecting"
             :picked="picked"
-            @select="selectSource"
+            @select="choosingConnectionDestination ? chooseConnectionDestination($event) : selectSource($event)"
             @select-connection="selectConnection"
             @switch="switchView"
             @toggle="togglePick"
@@ -1027,6 +1104,24 @@ if (failures.length > 0) {
             @select-group="selectGroup"
             @delete-group="askDeleteGroup"
           />
+
+<div
+  v-if="choosingConnectionDestination"
+  class="connect-hint"
+  role="status"
+>
+  <span>
+    Choose another source on the graph to connect to.
+  </span>
+  <button
+    type="button"
+    class="button small"
+    @click="cancelConnectTo"
+  >
+    Cancel
+  </button>
+</div>
+
           <SourceSearch v-if="!selecting" :sources="graph.sources" :group-of="groupOf" @choose="focusSearched" />
           <div v-if="selecting" class="selection" role="toolbar" aria-label="Selected sources">
             <span class="count" aria-live="polite">{{ picked.size }} selected</span>
@@ -1054,15 +1149,7 @@ if (failures.length > 0) {
               </ToolbarDropdown>
 
             
-            <button
-              type="button"
-              class="button small connection-trigger"
-              :disabled="pickedSources.length !== 2 || busy"
-              title="Select exactly two sources to propose a connection"
-              @click="askConnection"
-            >
-              Propose connection
-            </button>
+           
 
 
               <button type="button" class="icon-button copy" title="Copy URLs" aria-label="Copy URLs" @click="copyPicked"><Icon name="copy" :size="16" /></button>
@@ -1070,7 +1157,30 @@ if (failures.length > 0) {
             <span class="divider" aria-hidden="true"></span>
             <button type="button" class="button primary small done" @click="stopSelecting">Done</button>
           </div>
-          <p v-if="selecting && selectionStatus" class="selection-status" :class="{ failed: selectionStatus.failed }" role="status">{{ selectionStatus.text }}</p>
+          
+
+<Transition name="connection-toast">
+  <div
+    v-if="choosingConnectionDestination && selectionStatus"
+    class="connection-toast"
+    :class="{ failed: selectionStatus.failed }"
+    role="status"
+  >
+   
+    <span>{{ selectionStatus.text }}</span>
+  </div>
+</Transition>
+
+<p
+  v-if="selecting && selectionStatus"
+  class="selection-status"
+  :class="{ failed: selectionStatus.failed }"
+  role="status"
+>
+  {{ selectionStatus.text }}
+</p>
+
+
           <div class="views segmented" role="group" aria-label="View">
             <button type="button" :class="{ on: mode === 'group' }" :aria-pressed="mode === 'group'" @click="mode = 'group'">By group</button>
             <button type="button" :class="{ on: mode === 'path' }" :aria-pressed="mode === 'path'" @click="mode = 'path'">By path</button>
@@ -1124,6 +1234,7 @@ if (failures.length > 0) {
           @propose-removal="proposeRemoval"
           @propose-note-edit="proposeNoteEdit"
           @view-connection="viewConnection"
+          @connect-to="startConnectTo"
         />
 
 
@@ -1371,35 +1482,54 @@ if (failures.length > 0) {
     />
   </section>
 
+
 <Dialog
   v-if="connecting"
   title="Propose connection"
-  subtitle="Choose which source leads to the other."
-  @close="cancelConnection"
+  subtitle="Confirm which source leads to the other."
+  @close="backToChoosingDestination"
 >
   <div class="connection-form">
-    <label class="field">
-      From
-      <select v-model="connectionFrom">
-        <option v-for="row in pickedSources" :key="row.source" :value="row.source">{{ titleOf(row.url) }}</option>
-      </select>
-    </label>
+    
+<div class="connection-direction">
+  <div class="connection-endpoint">
+    <span class="endpoint-label">FROM</span>
+    <strong>
+      {{ titleOf(graph?.sources.find(
+        row => row.source === connectionFrom
+      )?.url ?? "") }}
+    </strong>
+  </div>
 
-    <label class="field">
-      To
-      <select v-model="connectionTo">
-        <option v-for="row in pickedSources" :key="row.source" :value="row.source">{{ titleOf(row.url) }}</option>
-      </select>
-    </label>
+  <span class="direction-arrow" aria-hidden="true">→</span>
 
-    <p class="quiet">The connection will appear after a reviewer approves it.</p>
+  <div class="connection-endpoint">
+    <span class="endpoint-label">TO</span>
+    <strong>
+      {{ titleOf(graph?.sources.find(
+        row => row.source === connectionTo
+      )?.url ?? "") }}
+    </strong>
+  </div>
+</div>
+
+
+    <p class="quiet">
+      The connection will appear after a reviewer approves it.
+    </p>
 
     <div class="actions">
-      <button type="button" class="button" @click="cancelConnection">Cancel</button>
+      
+
       <button
         type="button"
         class="button primary"
-        :disabled="busy || connectionFrom === null || connectionTo === null || connectionFrom === connectionTo"
+        :disabled="
+          busy ||
+          connectionFrom === null ||
+          connectionTo === null ||
+          connectionFrom === connectionTo
+        "
         @click="confirmConnection"
       >
         Submit proposal
@@ -1407,6 +1537,7 @@ if (failures.length > 0) {
     </div>
   </div>
 </Dialog>
+
 
 </template>
 
@@ -1768,6 +1899,30 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+
+.connect-hint {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+
+  padding: 10px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.05);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+
+
 @media (max-width: 800px) {
   .page {
     height: auto;
@@ -1814,4 +1969,87 @@ h1 {
     bottom: 68px;
   }
 }
+
+
+.connection-direction {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.connection-endpoint {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.endpoint-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.connection-endpoint strong {
+  overflow-wrap: anywhere;
+}
+
+.direction-arrow {
+  color: var(--color-text-muted);
+  font-size: 24px;
+}
+
+
+.connection-toast {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  max-width: min(420px, calc(100% - 32px));
+  padding: 10px 14px;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+
+.connection-toast.failed {
+  border-color: #f1c6c2;
+  background: #fff6f5;
+  color: #a83a34;
+}
+
+.connection-toast-enter-active,
+.connection-toast-leave-active {
+  transition: opacity 0.4s ease;
+}
+
+.connection-toast-enter-from,
+.connection-toast-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connection-toast-enter-active,
+  .connection-toast-leave-active {
+    transition: none;
+  }
+}
+
+
 </style>
