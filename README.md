@@ -21,12 +21,10 @@
 
 - [Alpha Development Plan](f4/development-plan.md)
 
-
 # F5
 
 - [Updated Development Plan](f5/development-plan.md)
 - [Beta Demo Video](https://youtu.be/aC8U5uitHPo)
-
 
 # F6
 
@@ -35,6 +33,9 @@
 - [User Study 2 Report](user-study/report-2.md)
 - [Summary of Lessons](user-study/lessons.md)
 
+# F7
+
+- [Project Report](f7/project-report.md)
 
 # The app
 
