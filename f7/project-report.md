@@ -53,10 +53,16 @@ We introduced two complementary graph views to address this:
 
 Both views represent the same underlying graph. Users can switch between them depending on whether they want to understand the discovery process or explore a particular topic.
 
-<p align="center">
-  <img src="images/path-view.png" width="50%" alt="Research graph in By path view">
-  <img src="images/group-view.png" width="50%" alt="Research graph in By group view">
-</p>
+<table>
+  <tr>
+    <td width="50%">
+      <img src="images/path-view.png" width="100%" alt="By path view">
+    </td>
+    <td width="50%">
+      <img src="images/group-view.png" width="100%" alt="By group view">
+    </td>
+  </tr>
+</table>
 
 <p align="center">
   <em>Figure 3. The same research graph organized by browsing path (left) and thematic group (right).</em>
