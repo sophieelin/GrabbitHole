@@ -28,6 +28,7 @@ const emit = defineEmits<{
   proposeNoteRemoval: [note: Note];
   proposeRemoval: [];
   viewConnection: [connection: ConnectionId];
+  connectTo: [source: SourceId];
   switchView: [];
   setGroup: [group: GroupId | null];
   newGroup: [name: string];
@@ -233,7 +234,22 @@ function submitNote() {
       </form>
     </section>
 
-    
+
+<section class="connection-actions">
+  <div class="connection-heading">
+    <h3>Connections</h3>
+    <button
+      type="button"
+      class="button small"
+      :disabled="busy"
+      @click="emit('connectTo', source.source)"
+    >
+      <Icon name="plus" :size="14" />
+      Connect to…
+    </button>
+  </div>
+</section>
+
 <section v-if="reachedFrom.length">
   <h3>Reached from</h3>
 
@@ -524,6 +540,18 @@ textarea:focus {
 .connection-row > .link {
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+
+.connection-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.connection-heading h3 {
+  margin: 0;
 }
 
 @media (max-width: 800px) {
