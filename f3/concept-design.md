@@ -24,6 +24,7 @@ a set of Graphs with
 
 a set of Sources with
   a url String
+  a title String
   a notes set of Notes
   a contributors set of Users
 
@@ -63,10 +64,17 @@ addSource(graph: Graph, url: String, contributor: User):
     graph exists
     no source with the same URL exists in graph
   then
-    create a new Source with the given URL
+    create a new Source with the given URL, an empty title,
       and contributor included in contributors
     add source to graph
     return source
+
+titleSource(source: Source, title: String)
+  where
+    source exists
+    title is not empty or only whitespace
+  then
+    set source's title to the given title
 
 addConnection(graph: Graph, source: Source,
   destination: Source, contributor: User):
@@ -147,6 +155,8 @@ mergeGraph(target: Graph, other: Graph)
     combine notes and contributors from matching
       Sources and Connections, preserving their authors
     copy each note at most once, recording the note it was copied from as its origin
+    give each matching Source in target whose title is empty
+      the title of its Source in other
 ```
 
 **Queries**
@@ -155,14 +165,14 @@ mergeGraph(target: Graph, other: Graph)
 _graph(graph: Graph): optional (name: String)
   returns the graph's name, if the graph exists
 
-_sources(graph: Graph): many (source: Source, url: String)
-  returns each source in the graph with its URL
+_sources(graph: Graph): many (source: Source, url: String, title: String)
+  returns each source in the graph with its URL and title
 
 _sourceByUrl(graph: Graph, url: String): optional (source: Source)
   returns the source with that URL in the graph, if there is one
 
-_source(source: Source): optional (graph: Graph, url: String)
-  returns the source's graph and URL, if the source exists
+_source(source: Source): optional (graph: Graph, url: String, title: String)
+  returns the source's graph, URL, and title, if the source exists
 
 _connections(graph: Graph): many (connection: Connection, source: Source, destination: Source)
   returns each connection in the graph with its two ends
@@ -188,6 +198,7 @@ _connectionNotes(connection: Connection): many (note: Note, author: User, text: 
 - When merging, the target graph receives sources and connections from the other graph, while the other graph remains unchanged.
 - When merging two graphs, notes and contributors from both graphs are preserved, even when matching sources or connections are combined.
 - A note's origin keeps a merge from copying the same note twice, so merging a session's graph again after editing it does not duplicate its notes.
+- A source's title is the title of its page, and is empty until the source is titled. A URL alone often does not say what a page is: papers in the same catalog differ only by an ID, and a PDF is named by its file. In Grabbithole, the extension titles each page of a session with the title the browser reports, and the session's owner can change a title while reviewing the session. A merge never replaces a title the target graph already has.
 
 ---
 

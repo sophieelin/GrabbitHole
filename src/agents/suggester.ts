@@ -15,6 +15,8 @@ export class ModelFailure extends Error {}
 export interface SourceToGroup {
   source: string;
   url: string;
+  /** The page's title, empty or missing when it has none. */
+  title?: string;
 }
 export interface ExistingGroup {
   group: string;
@@ -40,9 +42,14 @@ const SYSTEM = [
   'Answer with JSON only, in this form: {"groups":[{"name":"Group Name","pages":[1,2]}]}',
 ].join("\n");
 
-/** The question for the model: the ungrouped pages, numbered, and the groups that exist. */
+/**
+ * The question for the model: the ungrouped pages, numbered, and the groups that exist. A page with a
+ * title is given by its title and its address, since an address alone often says little about a paper.
+ */
 export function buildPrompt(sources: SourceToGroup[], groups: ExistingGroup[]): string {
-  const pages = sources.map(({ url }, index) => `${index + 1}. ${url}`).join("\n");
+  const pages = sources
+    .map(({ url, title }, index) => `${index + 1}. ${title?.trim() ? `${title.trim()} (${url})` : url}`)
+    .join("\n");
   const existing = groups.length === 0 ? "None yet." : groups.map(({ name }) => `- ${name}`).join("\n");
   return `Pages to group:\n${pages}\n\nExisting groups:\n${existing}`;
 }

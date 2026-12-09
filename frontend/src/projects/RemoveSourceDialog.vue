@@ -56,12 +56,12 @@ const skipped = computed(() => props.sources.length - toPropose.value.length);
   <Dialog :title="single ? 'Propose source removal?' : `Propose removing ${sources.length} sources?`" @close="emit('close')">
     <div class="remove">
       <div v-if="single">
-        <p class="name">{{ shortName(sources[0]!.url, 80) }}</p>
+        <p class="name">{{ shortName(sources[0]!, 80) }}</p>
         <p class="url">{{ sources[0]!.url }}</p>
       </div>
       <ul v-else class="names">
         <li v-for="row in sources" :key="row.source" :class="{ skipped: alreadyProposed.has(row.source) }" :title="row.url">
-          {{ shortName(row.url, 60) }} <span v-if="alreadyProposed.has(row.source)" class="badge tag">already proposed</span>
+          {{ shortName(row, 60) }} <span v-if="alreadyProposed.has(row.source)" class="badge tag">already proposed</span>
         </li>
       </ul>
       <p v-if="consequence">{{ consequence }}</p>

@@ -4,7 +4,7 @@ import { ModelFailure, type Reasoner, suggestGroups } from "../agents/suggester.
 export const SUGGEST_PATH = "/api/projects/groups/suggest";
 export const CAPABILITIES_PATH = "/api/capabilities";
 
-type Graph = { sources: { source: string; url: string }[] };
+type Graph = { sources: { source: string; url: string; title: string }[] };
 type Groups = { group: string; name: string; sources: { source: string }[] }[];
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
@@ -35,7 +35,7 @@ export async function handleSuggest(request: Request, api: (request: Request) =>
 
   const existing = groups.body.groups as Groups;
   const grouped = new Set(existing.flatMap(({ sources }) => sources.map(({ source }) => source)));
-  const ungrouped = (graph.body.graph as Graph).sources.filter(({ source }) => !grouped.has(source)).map(({ source, url }) => ({ source, url }));
+  const ungrouped = (graph.body.graph as Graph).sources.filter(({ source }) => !grouped.has(source)).map(({ source, url, title }) => ({ source, url, title }));
   try {
     const suggestions = await suggestGroups(reasoner, ungrouped, existing.map(({ group, name }) => ({ group, name })));
     return json({ suggestions });

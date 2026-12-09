@@ -220,15 +220,15 @@ function removalIn(change: string): { source: string; batch: string | null } | n
 }
 const proposals = computed<ReviewRow[]>(() => {
   if (graph.value === null) return [];
-  const urlOf = new Map(graph.value.sources.map(({ source, url }) => [source as string, url]));
+  const sourceOf = new Map(graph.value.sources.map((row) => [row.source as string, row]));
   return pending.value.map((row) => {
     const removal = removalIn(row.change);
-    const url = removal ? urlOf.get(removal.source) : undefined;
+    const removed = removal ? sourceOf.get(removal.source) : undefined;
     return {
       ...row,
       summary: describeChange(row.change, graph.value!),
       batch: removal?.batch ?? null,
-      sourceName: url === undefined ? null : titleOf(url),
+      sourceName: removed === undefined ? null : titleOf(removed),
     };
   });
 });
@@ -1553,7 +1553,7 @@ if (failures.length > 0) {
     <strong>
       {{ titleOf(graph?.sources.find(
         row => row.source === connectionFrom
-      )?.url ?? "") }}
+      ) ?? "") }}
     </strong>
   </div>
 
@@ -1564,7 +1564,7 @@ if (failures.length > 0) {
     <strong>
       {{ titleOf(graph?.sources.find(
         row => row.source === connectionTo
-      )?.url ?? "") }}
+      ) ?? "") }}
     </strong>
   </div>
 </div>

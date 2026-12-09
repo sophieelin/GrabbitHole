@@ -68,12 +68,14 @@ describe("Reading a project's research graph", () => {
           {
             source: paper,
             url: "https://journal.example/lime-clasts",
+            title: "",
             contributors: [{ user: marcus.user, username: "marcus" }],
             notes: [],
           },
           {
             source: museum,
             url: "https://museum.example/pantheon",
+            title: "",
             contributors: [
               { user: marcus.user, username: "marcus" },
               { user: dylan.user, username: "dylan" },

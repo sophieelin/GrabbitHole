@@ -18,6 +18,19 @@ describe("The suggester", () => {
     expect(buildPrompt(sources, [])).toContain("None yet.");
   });
 
+  test("a page with a title is given by its title and address, and one without by its address alone", () => {
+    const prompt = buildPrompt(
+      [
+        { source: "s1", url: "https://pubmed.ncbi.nlm.nih.gov/123/", title: " Caffeine and sleep " },
+        { source: "s2", url: "https://example.com/a", title: "" },
+        { source: "s3", url: "https://example.com/b" },
+      ],
+      [],
+    );
+    expect(prompt).toContain("1. Caffeine and sleep (https://pubmed.ncbi.nlm.nih.gov/123/)");
+    expect(prompt).toContain("2. https://example.com/a\n3. https://example.com/b");
+  });
+
   test("reads an answer into new groups and additions to existing ones", () => {
     const answer = 'Here you go:\n```json\n{"groups":[{"name":"Chemistry","pages":[1,2]},{"name":"buildings","pages":[3]}]}\n```';
     expect(readAnswer(answer, sources, groups)).toEqual([

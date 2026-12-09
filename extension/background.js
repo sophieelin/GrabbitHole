@@ -172,6 +172,29 @@ async function pageTitled(url, title) {
   const state = await recording();
   if (!state || state.titles[url] === title) return;
   await chrome.storage.local.set({ recording: { ...state, titles: { ...state.titles, [url]: title } } });
+  // A page already recorded gets its title on the server too; one not yet recorded gets it then.
+  if (state.visited.includes(url)) await sendTitle(state.browsingSession, url, title);
+}
+
+/**
+ * Whether a title says something about its page. While a page loads, Chrome reports its address as
+ * its title, and a page that checks the visitor first (a CAPTCHA, a sign-in wall) reports the check's.
+ */
+function worthKeeping(url, title) {
+  const text = title.trim();
+  if (text === "") return false;
+  const bare = (address) => address.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  if (bare(text) === bare(url)) return false;
+  return !/^(just a moment|attention required|verifying you are human|are you a robot|access denied|security check|redirecting|loading)\b/i.test(text);
+}
+
+/**
+ * Gives a recorded page its title in the session's graph, so the website can name the page by it.
+ * The title is a convenience: if the server refuses or cannot be reached, recording carries on.
+ */
+async function sendTitle(browsingSession, url, title) {
+  if (!worthKeeping(url, title)) return;
+  await call("/sessions/title", { browsingSession, url, title: title.trim() }).catch(() => undefined);
 }
 
 /**
@@ -241,6 +264,8 @@ async function recordPage(tabId, url, link) {
         newTab: isNew && firstInNewTab ? { ...state.newTab, [url]: true } : state.newTab,
       },
     });
+    // The title may have arrived before the visit was recorded.
+    if (isNew && state.titles[url]) await sendTitle(state.browsingSession, url, state.titles[url]);
   } else if ([403, 404, 409].includes(answer.status)) {
     // The session is someone else's (403), unknown (404, as after the in-memory server restarts),
     // or stopped (409). Over HTTP these arrive as FORBIDDEN, NOT_FOUND and CONFLICT.

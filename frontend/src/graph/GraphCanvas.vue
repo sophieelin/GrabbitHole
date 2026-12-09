@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import dagre from "@dagrejs/dagre";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
-import { shortName } from "./labels.ts";
+import { cleanTitle, shortName } from "./labels.ts";
 import { copySourceUrl, openSource, webAddress } from "./sourceActions.ts";
 import Icon from "../reusable/ui/Icon.vue";
 import type { Connection, GroupId, GroupStyle, ResearchGraph, Source, SourceId, UserId } from "./types.ts";
@@ -73,8 +73,16 @@ const FAMILY = '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif';
 const FONT = `500 13px ${FAMILY}`;
 const LABEL_FONT = `600 12px ${FAMILY}`;
 const PILL_HEIGHT = 32;
+/** The most characters of a source's name a pill shows. Titles need more room than names made from a URL. */
+const PILL_NAME = 34;
 const LABEL_HEIGHT = 34;
 const COLUMN_ROWS = 5;
+
+/** What hovering a pill shows: the whole title, which the pill may have cut short, above the address. */
+function hoverText(source: Source): string {
+  const title = cleanTitle(source.title ?? "", source.url);
+  return title === "" ? source.url : `${title}\n${source.url}`;
+}
 
 interface Pill {
   source: Source;
@@ -131,7 +139,7 @@ function pathLayout() {
   const arrivedAt = new Set(props.graph.connections.map(({ destination }) => destination));
   const pills = new Map<SourceId, Pill>();
   for (const source of props.graph.sources) {
-    const name = shortName(source.url);
+    const name = shortName(source, PILL_NAME);
     pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: props.groupOf.get(source.source)?.color ?? null, tint: props.groupOf.get(source.source)?.tint ?? null, start: !arrivedAt.has(source.source) });
   }
   const followed = props.graph.connections.filter(({ source, destination }) => source !== destination && pills.has(source) && pills.has(destination));
@@ -178,7 +186,7 @@ function groupLayout() {
     const style = props.groupOf.get(members[0]!.source) ?? null;
     const pills = new Map<SourceId, Pill>();
     for (const source of members) {
-      const name = shortName(source.url);
+      const name = shortName(source, PILL_NAME);
       pills.set(source.source, { source, name, width: widthOf(name), x: 0, y: 0, color: style?.color ?? null, tint: style?.tint ?? null, start: !arrivedAt.has(source.source) });
     }
 
@@ -916,7 +924,7 @@ defineExpose({ fit, zoom, focusSource: arriveAt });
             '--group-tint': pill.tint ?? undefined,
           }"
           :aria-pressed="selecting ? picked.has(pill.source.source) : pill.source.source === selected"
-          :title="pill.source.url"
+          :title="hoverText(pill.source)"
           @click="onPillClick($event, pill.source.source)"
           @dblclick="onPillDoubleClick($event, pill.source.source)"
           @contextmenu.prevent="openMenu($event, pill.source)"

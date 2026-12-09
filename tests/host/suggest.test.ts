@@ -79,8 +79,8 @@ describe("Asking for suggested groups", () => {
           name: "Chemistry",
           group: null,
           sources: [
-            { source: idOf(ARTICLE), url: ARTICLE },
-            { source: idOf(PAPER), url: PAPER },
+            { source: idOf(ARTICLE), url: ARTICLE, title: "" },
+            { source: idOf(PAPER), url: PAPER, title: "" },
           ],
         },
       ],
