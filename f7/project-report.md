@@ -68,41 +68,39 @@ Both views represent the same underlying graph. Users can switch between them de
   <em>Figure 3. The same research graph organized by browsing path (left) and thematic group (right).</em>
 </p>
 
-## 3. User Study
+## 3. User Studies
 
-Our user study examined the research workflow from recording individual browsing sessions to contributing, connecting, annotating, and organizing sources. In one study session, a participant researched the history of coffee and its effects on health across multiple browsing sessions.
+Our user study examined the research workflow, from recording individual browsing sessions to contributing, connecting, annotating, and organizing sources. During the user study, the participants were asked to research the history of coffee and its effects on health across multiple browsing sessions in an effort to provide realism to each given scenario.
 
 ### Automatic tracking was intuitive and useful
 
-The participant kept the browser extension open while browsing and followed the recorded links as they appeared. Starting new sessions and deleting unwanted sources were straightforward. By the second session, the participant independently removed irrelevant links without being prompted.
+The two participants kept the browser extension open while browsing and followed the recorded links as they appeared. Starting new sessions and deleting unwanted sources were straightforward. By the second session, each participant independently removed irrelevant links without being prompted.
 
-During the debrief, the participant explained that they would normally maintain a Google document and manually paste links into it. They appreciated that GrabbitHole automatically remembered the resources they visited.
+During the session debrief, a participant explained that they would normally maintain a Google document and manually paste links into it. They appreciated that GrabbitHole automatically remembered the resources they visited.
 
-However, the extension also captured irrelevant pages, including authentication and reCAPTCHA pages, which the participant had to manually remove. Newly recorded links were sometimes hidden below the visible portion of the extension's list, making it appear as though recording had stopped.
+However, the extension also captured irrelevant pages, including authentication and reCAPTCHA pages, which the participants had to manually remove. Still, both participants found the removal feature intuitive and easy to use, and one explicitly expressed appreciation for the opportunity to edit while researching, praising the flexibility of in-session editing.
 
-These observations showed that automatic tracking was valuable, but that clearer recording feedback and better filtering could improve the experience.
+These observations showed that automatic tracking and in-session editing form a valuable pair.
 
-### Larger graphs were difficult to navigate
+### Graphs were not always easy to navigate
 
-The participant understood the distinction between grouping and linking. They described grouping as a way to separate research into topics, such as the history of coffee and its effects on health, while linking represented the progression from one website to another.
+The participants understood the distinction between grouping and linking. They described grouping as a way to separate research into topics, such as the history of coffee and its effects on health, while linking represented the progression from one website to another.
 
-However, identifying individual sources became difficult as the graph grew. PDFs were particularly problematic because their displayed names sometimes consisted of random numbers and letters. The participant had to reopen them to remember what they contained.
+However, identifying individual sources was sometimes difficult. PDFs were particularly problematic because their displayed names sometimes consisted of random numbers and letters. Scientific sources also posed an issue. The extension saved a series of scientific papers under extremely similar names, none of which provided useful semantic information about their content. Both participants had to manually reopen certain links to remember what they contained, as the displayed node names weren’t visually useful.
 
-The participant also struggled to distinguish sources from different research sessions once they were merged into the same graph. This made it difficult to connect discoveries across sessions.
+Although the graph successfully captured research relationships, users needed better tools to locate and organize the information within it. As a response, we implemented ___ **Dylan can you fill this part out**
 
-Although the graph successfully captured research relationships, users needed better tools to locate and organize the information within it.
+Furthermore, while both participants found it generally intuitive to submit edits to the graph, including actions such as adding notes, both struggled somewhat with adding manual connections due to the unclear placement of the “Propose connection” button. The “Propose connection” button was previously hidden within the “Select” workflow, which doesn’t necessarily linguistically relate to creating connections.
 
-### The contribution process needed clearer feedback
+As a response, we “unhid” the connection functionality from the Select workflow and displayed it more clearly by placing a “Connect to…” button in the additional information panel associated with each node. This introduces a more natural progression: a user adds a connection simply by clicking the node they want a connection to stem from, clicking the “Connect to…” button that is clearly placed in the additional information panel that pops up, and clicking the node they want the connection line to point to.
 
-The participant successfully proposed connections and eventually reviewed and approved contributions. However, the distinction between pending and approved changes was not immediately clear.
+Finally, participants found it difficult to distinguish sessions once they were merged. There was no way of telling exactly who contributed which part of the research graph. Perhaps memorization would have been sufficient for smaller graphs, but bigger graphs seemed unwieldy and hard to navigate. We responded to these complaints by adding a filter by contributor. Selecting a specific contributor would fade all nodes and connections that were not added by that contributor, thus making it easy to attribute credit and providing a far more structured method of navigating larger graphs.
 
-The first research session was automatically added when creating a project, while subsequent sessions required approval. The participant did not initially understand this difference and was confused when their second session did not appear in the graph.
+### Proposed sessions need to contain more context for reviewers
 
-Similar confusion occurred when proposing connections and notes. In one instance, the participant added a note to a source instead of its connection after encountering difficulty with the proposal process.
+Proposed sessions could not be viewed with further context by reviewers. While users were provided with a visualization of their own sessions before proposing, reviewers were unable to see exactly what was contained within each proposed session that was not their own. Reviewers were only privy to: “Add a recorded browsing session; Proposed by: User x”. One user expressed frustration when placed in the position of a reviewer, as they were unable to observe what they were being asked to accept or reject. Another user accepted the proposal but was forced to rely on the limited one-line preview provided.
 
-During the debrief, the participant suggested displaying pending connections directly in the graph using dotted lines or a different color. This would make the status of proposed changes visible without requiring users to navigate to the Contributions page.
-
-Some difficulties may also have resulted from ambiguity in our task descriptions, particularly when asking the participant to annotate connections. Nevertheless, the repeated confusion around pending contributions revealed a need for clearer feedback.
+As a response, **Sophie can you fill this out**
 
 ## 4. Final Implementation and Improvements
 
@@ -138,10 +136,10 @@ Finally, we redesigned the interface with a neutral background, purple branding,
 
 These changes made GrabbitHole more than a visualization of browsing history. Users can now actively navigate, organize, and manage their research within the graph itself.
 
-## 5. Reflection and Future Directions
+## 5. Reflection, User-Study Propelled Changes, and Future Directions
 
 A central challenge throughout this project was balancing convenience with user control. While automatic tracking simplifies research, it can capture information users did not intend to share. Contributor attribution also risks being misused to monitor individual productivity.
 
-Our user study highlighted several areas for improvement, including more descriptive source titles, session-based filtering, clearer visualization of pending contributions, and better filtering of irrelevant browsing activity.
+Our user study highlighted several areas for improvement, of which we responded by implementing more descriptive source titles, contributor-based filtering, a clearer visualization of pending contributions, and a more coherent structuring of the connection adding feature. 
 
 Ultimately, developing GrabbitHole taught us that capturing information is only one part of supporting collaborative research. Equally important is giving users the tools to understand, organize, and build upon each other's discoveries.
