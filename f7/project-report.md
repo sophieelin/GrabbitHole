@@ -100,7 +100,7 @@ Finally, participants found it difficult to distinguish sessions once they were 
 
 Proposed sessions could not be viewed with further context by reviewers. While users were provided with a visualization of their own sessions before proposing, reviewers were unable to see exactly what was contained within each proposed session that was not their own. Reviewers were only privy to: “Add a recorded browsing session; Proposed by: User x”. One user expressed frustration when placed in the position of a reviewer, as they were unable to observe what they were being asked to accept or reject. Another user accepted the proposal but was forced to rely on the limited one-line preview provided.
 
-As a response, **Sophie can you fill this out**
+In response, we added an interactive preview for each proposed session. Opening a proposal displays the full session graph in a pop-up, alongside details about the proposer. Reviewers can interact with the graph just as they would with the main project graph, inspecting how sources are connected, where each page was discovered, and any associated notes. They can also accept or reject the proposal directly from the preview, without modifying the project graph until it is approved. This allows reviewers to evaluate the actual content and context of a proposed session before deciding whether to incorporate it.
 
 ## 4. Final Implementation and Improvements
 
