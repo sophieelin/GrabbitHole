@@ -1,0 +1,122 @@
+# GrabbitHole Development Guide
+
+## Run it
+
+You need [Bun](https://bun.sh) 1.3 or later.
+
+```sh
+bun run install:all
+bun run build && bun run start
+```
+
+Open http://localhost:3000 and create an account. With no `.env`, records are kept in an in-memory MongoDB and lost when the server stops, so nobody needs to set up a database to start.
+
+While you edit, run `bun run dev` in one terminal and `bun run --cwd frontend dev` in another, and open http://localhost:5173.
+
+### Keeping your data between restarts (optional)
+
+To keep your accounts and projects when the server stops, run MongoDB in Docker and point your own `.env` at it. Tests are unaffected: they always use their own in-memory database.
+
+1. Once: start MongoDB. It restarts with Docker Desktop and keeps its data in the `grabbithole-mongo` volume.
+
+   ```sh
+   docker run -d --name grabbithole-mongo --restart unless-stopped -p 127.0.0.1:27017:27017 \
+     -e MONGO_INITDB_ROOT_USERNAME=dev -e MONGO_INITDB_ROOT_PASSWORD=dev \
+     -v grabbithole-mongo:/data/db mongo:8.0
+   ```
+
+2. Once: put this line in `.env` (copy `.env.example`; never commit `.env`):
+
+   ```
+   MONGODB_URI=mongodb://dev:dev@127.0.0.1:27017/grabbithole?authSource=admin
+   ```
+
+When the server starts, it no longer prints "stores data in memory". Remove the line to go back to an in-memory database. `docker start grabbithole-mongo` starts the database if Docker Desktop did not, and `docker rm -f grabbithole-mongo && docker volume rm grabbithole-mongo` deletes it and all its data.
+
+### When to restart
+
+`bun run start` loads the backend once, when it starts, but serves the built frontend from `frontend/dist` on every request. So after a change:
+
+- **Backend** (`src/`, `generated/`, or a pull that touches them): stop the server (Ctrl-C) and run `bun run start` again. Until then, the page may call endpoints the running server does not have yet, which fail with "not found".
+- **Frontend only** (`frontend/src/`): run `bun run build` and reload the page.
+- **Both**, or unsure: `bun run build && bun run start`.
+
+With `bun run dev` and the frontend's dev server, both reload on their own; with `MONGODB_URI` set, those reloads no longer lose your data.
+
+| Command | What it does |
+|---|---|
+| `bun run generate` | Rewrites `generated/` from the design and code. Run it after changing a concept, a composition, or `design/`. |
+| `bun run check` | Checks each concept's code against its specification, checks `generated/`, and runs TypeScript. The Vue type check needs [Node.js](https://nodejs.org). |
+| `bun run test` | Runs the tests on an in-memory MongoDB. |
+
+Settings are in `.env` (copy `.env.example`). Never commit `.env`.
+
+## Run the tests
+
+```sh
+bun run install:all   # once
+bun run test          # every test
+```
+
+Nothing needs setting up first: each test file starts its own in-memory MongoDB, so the tests never touch your data and need no `.env`. The first run downloads a MongoDB binary, which can take a minute.
+
+To run only the concept tests, or one concept's:
+
+```sh
+bun test --timeout 60000 tests/concepts
+bun test --timeout 60000 tests/concepts/Grouping.test.ts
+```
+
+| Folder | What it tests |
+|---|---|
+| `tests/concepts/` | Each concept on its own: every action's effects and each of its refusals, and every query. One file per concept. |
+| `tests/compositions/` | The assembled app: reactions between concepts and each endpoint's answers, including who is allowed to do what. The `-http` files go through the real HTTP server. |
+| `tests/agents/`, `tests/host/` | Claude topic grouping, with a stand-in for the model, so no API key is needed. |
+
+`bun run check` is separate from the tests: it checks each concept's code against its specification in `design/concepts/` and type-checks the backend and frontend.
+
+To let members ask Claude to suggest topic groups, set `ANTHROPIC_API_KEY` (in `.env` on your machine, or as a variable on the deployed app). Without it everything else works and the "Suggest groups" button is hidden. The suggestion code is in `src/agents/` and its route is in `src/host/suggest.ts`.
+
+## Where things are
+
+| | Design | Code | Tests |
+|---|---|---|---|
+| Concepts | `design/concepts/` | `src/concepts/` | `tests/concepts/` |
+| Reactions and endpoints | `design/compositions/` | `src/compositions/` | `tests/compositions/` |
+| Which types each concept is instantiated with | `design/types.md` | `src/concepts.ts` | |
+| The assembled app | | `src/application.ts` | `tests/support/app.ts` |
+| The HTTP server | | `src/host/` | `tests/compositions/signing-in-http.test.ts` |
+| The Vue frontend | | `frontend/src/` | |
+| The browser extension | | `extension/` | |
+
+GrabbitHole currently includes the following application concepts:
+
+- **Registering, Authenticating, and SignIn:** User registration, password authentication, and sign-in sessions.
+- **Sessioning:** Records browsing sessions, visited URLs, and navigation relationships, and files each saved session in a project.
+- **DiscoveryLinking:** Manages research graphs, sources, connections, notes, and graph merging.
+- **Collaborating:** Manages shared projects, invitations, membership, and reviewer permissions.
+- **Contributing:** Manages proposed changes to shared research graphs, including submission, approval, rejection, withdrawal, and acknowledging a reviewer's decision.
+- **Grouping:** Organizes a graph's sources into named topic groups.
+
+The application integrates these concepts through sync-engine compositions. The frontend provides the user interface for interacting with research projects and visualizing graph data, while the Chrome extension records browsing activity.
+
+## Add your concept
+
+1. Write `design/concepts/<Name>.md` in the engine's format: the same content as `f3/concept-design.md`, with each action's failure cases written as `refuses CODE "sentence"`, and a Queries section. `design/concepts/Registering.md` is a short example, and the format is described in `node_modules/@mit-sdg/sync-engine/docs/user/reference/concept-specification.md`.
+2. Write `src/concepts/<Name>/<Name>.ts` and `registry.ts`, and `tests/concepts/<Name>.test.ts`. Copy Registering's.
+3. Add the concept to `src/concepts.ts` and to `design/types.md`.
+4. Run `bun run generate`, `bun run check`, and `bun run test`.
+
+Reactions and endpoints go in `src/compositions/<name>.ts` with a matching `design/compositions/<name>.md`; add both to `src/application.ts` and `generated.config.ts`. ConceptBox's `src/compositions/` has examples of each.
+
+The sign-in session concept is called **SignIn**, so that **Sessioning** is the browsing-session concept from `f3/concept-design.md`.
+
+## Working together
+
+- One branch per person, merged by pull request. `bun run check` and `bun run test` pass before merging.
+- Never edit `generated/` by hand. After merging `main` into your branch, run `bun run generate` instead of resolving conflicts there.
+- The files everyone touches are `src/concepts.ts`, `design/types.md`, `src/application.ts`, and `generated.config.ts`. Keep changes to them small.
+
+## Deploy it
+
+On [6.1040 Apps](https://61040.github.io/fa26/resources/deploying-apps/): runtime Bun, package directories `.` and `frontend`, build script `build`, start script `start`, port 3000, health check path `/health`. Add MongoDB with the variable name `MONGODB_URI`, and set `PUBLIC_ORIGIN` to `https://<name>.mit-sdg.dev`. The server refuses to start there without `MONGODB_URI`, so a missing setting can't silently run on an in-memory database. Pushing does not deploy: click "Deploy latest" after each push.
