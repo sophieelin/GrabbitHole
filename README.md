@@ -12,12 +12,12 @@ The web application is publicly deployed. The companion
 Chrome extension is installed separately.
 
 - [Chrome extension installation](#chrome-extension)
-- [F5 Beta Demo](https://youtu.be/aC8U5uitHPo)
-- [F4 Alpha Demo](https://youtu.be/6xoLLmk5ZkQ)
+- [Beta Demo](https://youtu.be/aC8U5uitHPo)
+- [Alpha Demo](https://youtu.be/6xoLLmk5ZkQ)
 
 ## Project Documentation
 
-### F2
+### Problem framing
 
 - [Domain](f2/domain.md)
 - [Bad Situations](f2/bad-situations.md)
@@ -26,7 +26,7 @@ Chrome extension is installed separately.
 - [Solution Sketch](f2/solution-sketch.md)
 - [Ethical Analysis](f2/ethical-analysis.md)
 
-### F3
+### Concept design
 
 - [Concept Design](f3/concept-design.md)
 - [User Journey](f3/user-journey.md)
@@ -34,23 +34,24 @@ Chrome extension is installed separately.
 - [Design Summary](f3/design-summary.md)
 - [Development Plan](f3/development-plan.md)
 
-### F4
+### Alpha
 
 - [Alpha Development Plan](f4/development-plan.md)
+- [Alpha Demo Video](https://youtu.be/6xoLLmk5ZkQ)
 
-### F5
+### Beta
 
-- [Updated Development Plan](f5/development-plan.md)
+- [Beta Development Plan](f5/development-plan.md)
 - [Beta Demo Video](https://youtu.be/aC8U5uitHPo)
 
-### F6
+### User Testing
 
 - [User Study Task List](f6/tasks.md)
 - [User Study 1 Report](f6/report-1.md)
 - [User Study 2 Report](f6/report-2.md)
 - [Summary of Lessons](f6/lessons.md)
 
-### F7
+### Final Report and Reflection
 
 - [Project Report](f7/project-report.md)
 
