@@ -1,10 +1,10 @@
 import { endpoint, receive, respond } from "@mit-sdg/sync-engine/boundary";
-import { each, former, no, reaction, when, where } from "@mit-sdg/sync-engine/language";
-import { concepts } from "../concepts.ts";
+import { compute, each, former, no, reaction, when, where } from "@mit-sdg/sync-engine/language";
+import { computations, concepts } from "../concepts.ts";
 import { ResearchGraph } from "./project-graphs.ts";
 import { textInput } from "./reusable/inputs.ts";
 
-const { Collaborating, Sessioning, DiscoveryLinking, SignIn } = concepts;
+const { Collaborating, Contributing, Sessioning, DiscoveryLinking, SignIn } = concepts;
 
 /** createSessionGraph and associateSessionGraph: each new session gets its own empty preliminary graph. */
 const CreateSessionGraph = reaction(({ session, graph }) =>
@@ -548,7 +548,63 @@ const AddNote = endpoint(
   { validators: { input: textInput } },
 );
 
+/**
+ * Any member of a project previews a session proposed to it before it is decided: the session's
+ * graph, in the same shape as a project's main graph, and the name its proposer gave it. The caller
+ * names the proposal, never a graph or a session, so only a session that is pending in a project the
+ * caller is in can be read here. Deciding stays with reviewers, on the accept and reject endpoints.
+ */
+const PreviewProposedSession = endpoint(
+  "/sessions/proposal-graph",
+  ({ session, user, proposal, proposer, target, change, project, other, browsingSession, name }) =>
+    receive({ session, proposal })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Contributing._proposal({ proposal }).is({ proposer, target, change, status: "PENDING" }),
+          Collaborating._getProjectByItem({ item: target }).is({ project }),
+          Collaborating._canView({ project, user }).is({ allowed: true }),
+          compute(computations.decodeChange, { change }, { operation: "MERGE_GRAPH", other }),
+          Sessioning._getSessionByItem({ item: other }).is({ session: browsingSession }),
+          Sessioning._sessions({ user: proposer }).is({ session: browsingSession, name }),
+        )
+          .then(respond({ graph: ResearchGraph({ graph: other }), name }))
+          .named("member"),
+
+        where(
+          Contributing._proposal({ proposal }).is({ target }),
+          Collaborating._getProjectByItem({ item: target }).is({ project }),
+          Collaborating._canView({ project, user }).is({ allowed: false }),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notMember"),
+
+        where(
+          Contributing._proposal({ proposal }).is({ target }),
+          no(Contributing._proposal({ proposal }).is({ status: "PENDING" })),
+          Collaborating._getProjectByItem({ item: target }).is({ project }),
+          Collaborating._canView({ project, user }).is({ allowed: true }),
+        )
+          .then(respond({ error: "PROPOSAL_NOT_PENDING" }))
+          .named("decided"),
+
+        where(
+          Contributing._proposal({ proposal }).is({ target, change, status: "PENDING" }),
+          Collaborating._getProjectByItem({ item: target }).is({ project }),
+          Collaborating._canView({ project, user }).is({ allowed: true }),
+          compute(computations.decodeChange, { change }, { other: null }),
+        )
+          .then(respond({ error: "NOT_A_SESSION_PROPOSAL" }))
+          .named("notSession"),
+
+        where(no(Contributing._proposal({ proposal })))
+          .then(respond({ error: "PROPOSAL_NOT_FOUND" }))
+          .named("unknownProposal"),
+      ),
+  { validators: { input: textInput } },
+);
+
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, AddConnectionNote, ListSessions, ListProjectSessions, GetSessionGraph },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, AddConnectionNote, ListSessions, ListProjectSessions, GetSessionGraph, PreviewProposedSession },
 };

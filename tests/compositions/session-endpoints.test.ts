@@ -584,3 +584,103 @@ describe("Reading a session's graph", () => {
     });
   });
 });
+
+describe("Previewing a proposed session", () => {
+  /**
+   * A project owned by the researcher, who reviews it, with two other members who are not
+   * reviewers. One of them, the proposer, proposes a named session of two connected pages.
+   */
+  async function proposed() {
+    const app = await setup();
+    const { api, application, researcher, other } = app;
+    const viewer = await app.register("viewer");
+    const outsider = await app.register("outsider");
+    const { Collaborating } = application.concepts;
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman Concrete" }));
+    for (const member of [other, viewer]) {
+      const { invitation } = ok(await Collaborating.invite({ project, inviter: researcher.user, invitee: member.user }));
+      ok(await Collaborating.acceptInvitation({ invitation, user: member.user }));
+    }
+
+    const { browsingSession } = ok(await api["/sessions/start"]({ session: other.session }));
+    ok(await api["/sessions/visit"]({ session: other.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await api["/sessions/visit"]({ session: other.session, browsingSession, url: MUSEUM, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+    ok(await api["/sessions/name"]({ session: other.session, browsingSession, name: "Pantheon dome" }));
+    ok(await api["/sessions/stop"]({ session: other.session, browsingSession }));
+    const { graph } = ok(await api["/sessions/graph"]({ session: other.session, browsingSession }));
+    const { proposal } = ok(await api["/projects/contributions/submit"]({ session: other.session, project, other: graph.graph }));
+    return { ...app, viewer, outsider, project, proposal };
+  }
+
+  test("a member who is not a reviewer sees the session's pages, links and name, and the project is unchanged", async () => {
+    const { api, viewer, researcher, project, proposal } = await proposed();
+
+    const preview = ok(await api["/sessions/proposal-graph"]({ session: viewer.session, proposal }));
+
+    expect(preview.name).toEqual("Pantheon dome");
+    expect(preview.graph.sources.map(({ url }) => url).sort()).toEqual([MUSEUM, ARTICLE].sort());
+    const urlOf = new Map(preview.graph.sources.map(({ source, url }) => [source, url]));
+    expect(preview.graph.connections.map(({ source, destination }) => `${urlOf.get(source)} → ${urlOf.get(destination)}`)).toEqual([
+      `${ARTICLE} → ${MUSEUM}`,
+    ]);
+    const { graph } = ok(await api["/projects/graph"]({ session: researcher.session, project }));
+    expect(graph.sources).toEqual([]);
+  });
+
+  test("a reviewer and the proposer can preview it too", async () => {
+    const { api, researcher, other, proposal } = await proposed();
+
+    for (const caller of [researcher, other]) {
+      expect(ok(await api["/sessions/proposal-graph"]({ session: caller.session, proposal })).name).toEqual("Pantheon dome");
+    }
+  });
+
+  test("someone outside the project is forbidden, and an unknown proposal is not found", async () => {
+    const { api, outsider, proposal } = await proposed();
+
+    expect(await api["/sessions/proposal-graph"]({ session: outsider.session, proposal })).toEqual({ error: "FORBIDDEN" });
+    expect(
+      await api["/sessions/proposal-graph"]({ session: outsider.session, proposal: "missing" as typeof proposal }),
+    ).toEqual({ error: "PROPOSAL_NOT_FOUND" });
+  });
+
+  test("once it is accepted or rejected, it can no longer be previewed", async () => {
+    const accepted = await proposed();
+    ok(await accepted.api["/projects/contributions/accept"]({ session: accepted.researcher.session, proposal: accepted.proposal }));
+    expect(await accepted.api["/sessions/proposal-graph"]({ session: accepted.viewer.session, proposal: accepted.proposal })).toEqual({
+      error: "PROPOSAL_NOT_PENDING",
+    });
+
+    const rejected = await proposed();
+    ok(
+      await rejected.api["/projects/contributions/reject"]({
+        session: rejected.researcher.session,
+        proposal: rejected.proposal,
+        reason: "",
+      }),
+    );
+    expect(await rejected.api["/sessions/proposal-graph"]({ session: rejected.viewer.session, proposal: rejected.proposal })).toEqual({
+      error: "PROPOSAL_NOT_PENDING",
+    });
+  });
+
+  test("a proposal that is not a session cannot be previewed", async () => {
+    const { api, application, viewer, other, project } = await proposed();
+    const { Collaborating, Contributing } = application.concepts;
+    const [row] = await Collaborating._getItem({ project });
+    const change = JSON.stringify({ operation: "ADD_SOURCE_NOTE", source: "s", text: "Check the date", author: other.user });
+    const { proposal } = ok(await Contributing.propose({ user: other.user, target: row!.item, change }));
+
+    expect(await api["/sessions/proposal-graph"]({ session: viewer.session, proposal })).toEqual({
+      error: "NOT_A_SESSION_PROPOSAL",
+    });
+  });
+
+  test("a caller who is not signed in cannot preview it", async () => {
+    const { api, viewer, proposal } = await proposed();
+    ok(await api.auth.logout({ session: viewer.session }));
+
+    expect(await api["/sessions/proposal-graph"]({ session: viewer.session, proposal })).toEqual({ error: "NOT_SIGNED_IN" });
+  });
+});

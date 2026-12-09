@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from "vue";
 import type { PendingProposal, ProposalId } from "../graph/types.ts";
 import Icon from "../reusable/ui/Icon.vue";
+import { isSessionChange } from "./describe.ts";
 
 /** A pending proposal as the list shows it. Removals proposed together share a batch. */
 export type ReviewRow = PendingProposal & {
@@ -28,6 +29,8 @@ const emit = defineEmits<{
   accept: [proposal: ProposalId];
   reject: [proposal: ProposalId, reason: string];
   decideBatch: [accept: ProposalId[], reject: ProposalId[]];
+  /** Open a proposed session as a graph. */
+  preview: [row: ReviewRow];
 }>();
 
 type Entry = { kind: "one"; row: ReviewRow } | { kind: "batch"; key: string; proposerName: string; rows: ReviewRow[] };
@@ -92,6 +95,7 @@ function reject(proposal: ProposalId) {
         <li v-if="entry.kind === 'one'">
           <span class="badge pending status">Pending</span>
           <span class="summary">{{ entry.row.summary }} <span class="by">from {{ entry.row.proposerName }}</span></span>
+          <button v-if="isSessionChange(entry.row.change)" type="button" class="button outline small" @click="emit('preview', entry.row)">Preview</button>
           <template v-if="canReview">
             <form v-if="rejecting === entry.row.proposal" class="reason" @submit.prevent="reject(entry.row.proposal)">
               <input v-model="reason" class="input" type="text" maxlength="300" placeholder="Reason (optional)" aria-label="Reason for rejecting" />

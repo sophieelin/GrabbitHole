@@ -1,6 +1,15 @@
 import { titleOf } from "../graph/labels.ts";
 import type { ResearchGraph } from "../graph/types.ts";
 
+/** Whether a stored change proposes a whole recorded session, which can be previewed as a graph. */
+export function isSessionChange(change: string): boolean {
+  try {
+    return (JSON.parse(change) as { operation?: unknown }).operation === "MERGE_GRAPH";
+  } catch {
+    return false;
+  }
+}
+
 /** One sentence saying what a proposal would change, from the change Contributing stores as JSON. */
 export function describeChange(change: string, graph: ResearchGraph): string {
   let parsed: Record<string, string>;

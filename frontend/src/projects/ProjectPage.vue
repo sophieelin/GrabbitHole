@@ -31,6 +31,7 @@ import GroupsDialog from "./GroupsDialog.vue";
 import PeopleDialog from "./PeopleDialog.vue";
 import ProjectSessions from "./ProjectSessions.vue";
 import ProposalList, { type ReviewRow } from "./ProposalList.vue";
+import SessionPreview from "./SessionPreview.vue";
 import RemoveFromGroupsDialog from "./RemoveFromGroupsDialog.vue";
 import RemoveSourceDialog from "./RemoveSourceDialog.vue";
 import RenameGroupDialog from "./RenameGroupDialog.vue";
@@ -928,6 +929,15 @@ async function withdrawProposal(proposal: ProposalId) {
 }
 
 
+/** The proposed session open as a graph, and who proposed it. Any member can open one; only a reviewer decides it there. */
+const previewing = ref<{ proposal: ProposalId; proposerName: string } | null>(null);
+async function decidePreviewed(accepted: boolean, reason = "") {
+  const open = previewing.value;
+  if (open === null) return;
+  await decide(open.proposal, accepted, reason);
+  previewing.value = null;
+}
+
 async function decide(proposal: ProposalId, accepted: boolean, reason = "") {
   busy.value = true;
   refusal.value = "";
@@ -1386,7 +1396,7 @@ if (failures.length > 0) {
       :error="historyError"
       @withdraw="withdrawProposal"
       @acknowledge="acknowledgeProposal"
-      
+      @preview="(proposal, proposerName) => (previewing = { proposal, proposerName })"
     />
   </template>
 
@@ -1424,6 +1434,7 @@ if (failures.length > 0) {
         @accept="decide($event, true)"
         @reject="(proposal, reason) => decide(proposal, false, reason)"
         @decide-batch="decideBatch"
+        @preview="(row) => (previewing = { proposal: row.proposal, proposerName: row.proposerName })"
       />
 
       <p v-else class="quiet">
@@ -1446,6 +1457,18 @@ if (failures.length > 0) {
   </template>
 </div>
 
+
+<SessionPreview
+  v-if="previewing"
+  :key="previewing.proposal"
+  :proposal="previewing.proposal"
+  :proposer-name="previewing.proposerName"
+  :can-review="canReview"
+  :busy="busy"
+  @close="previewing = null"
+  @accept="decidePreviewed(true)"
+  @reject="(reason) => decidePreviewed(false, reason)"
+/>
 
 <GroupsDialog
 

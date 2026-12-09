@@ -40,6 +40,8 @@ To return to an earlier session, the signed-in user [lists their sessions](react
 
 To review a session, its owner [reads the session's graph](reaction:sessioning.browsing.GetSessionGraph), found with `Sessioning._getItem`. It responds with the same [research graph](former:the research graph (graph)) as a project's main graph, so the frontend draws both the same way. The request names a session, never a graph, so a caller can read only a graph that Sessioning associates with a session of their own. Anyone else gets `FORBIDDEN`, and an unknown session gets `SESSION_NOT_FOUND`. A session with no associated graph gets `SESSION_GRAPH_NOT_FOUND`; this happens only if [creating the session's graph](reaction:sessioning.recording.CreateSessionGraph) failed.
 
+Once a session is proposed to a project, any member of that project can [preview it](reaction:sessioning.browsing.PreviewProposedSession) before it is decided, so a reviewer can see what accepting it would add. The request names the proposal. Its change, read from `Contributing._proposal` and decoded with `decodeChange`, names the session's graph, and `Sessioning._getSessionByItem` finds the session it belongs to. It responds with the same [research graph](former:the research graph (graph)) as a project's main graph, and the name the proposer gave the session, from `Sessioning._sessions`. The caller must be a member of the project the proposal targets, as `Collaborating._canView` gives it, found with `Collaborating._getProjectByItem`: anyone else gets `FORBIDDEN`. A proposal that is no longer pending gets `PROPOSAL_NOT_PENDING`, one that is not a session gets `NOT_A_SESSION_PROPOSAL`, and an unknown proposal gets `PROPOSAL_NOT_FOUND`. Previewing changes nothing: only a reviewer can accept or reject the proposal, on the project's contribution endpoints.
+
 ```endpoints
 sessioning.browsing.StartSession at /sessions/start
 sessioning.browsing.RecordVisit at /sessions/visit
@@ -54,4 +56,5 @@ sessioning.browsing.AddConnectionNote at /sessions/add-connection-note
 sessioning.browsing.ListSessions at /sessions/list
 sessioning.browsing.ListProjectSessions at /projects/sessions
 sessioning.browsing.GetSessionGraph at /sessions/graph
+sessioning.browsing.PreviewProposedSession at /sessions/proposal-graph
 ```

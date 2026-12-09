@@ -9,7 +9,7 @@ import type {
   ProposalId,
 } from "../graph/types.ts";
 import Dialog from "../reusable/ui/Dialog.vue";
-import { describeChange } from "./describe.ts";
+import { describeChange, isSessionChange } from "./describe.ts";
 
 type HistoryProposal =
   GrabbitHoleWireHttp["/projects/contributions/history"]["output"]["proposals"][number];
@@ -31,6 +31,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   withdraw: [proposal: ProposalId];
   acknowledge: [proposal: ProposalId];
+  /** Open a proposed session as a graph. */
+  preview: [proposal: ProposalId, proposerName: string];
 }>();
 
 
@@ -213,6 +215,14 @@ function confirmWithdraw() {
           "
           class="actions"
         >
+          <button
+            v-if="isSessionChange(proposal.change)"
+            type="button"
+            class="button small outline"
+            @click="emit('preview', proposal.proposal, proposal.proposerName)"
+          >
+            Preview
+          </button>
           <button
             type="button"
             class="button small danger-outline"
