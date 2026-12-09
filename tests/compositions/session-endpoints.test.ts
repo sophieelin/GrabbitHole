@@ -307,6 +307,55 @@ describe("Writing a note on a session's page", () => {
   });
 });
 
+describe("Titling a session's page", () => {
+  test("the owner's title is on the page, can be replaced, and comes into the project when the session is merged", async () => {
+    const { api, application, researcher, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: MUSEUM, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+    const titles = async () => {
+      const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+      return { graph: graph.graph, titles: Object.fromEntries(graph.sources.map(({ url, title }) => [url, title])) };
+    };
+    expect((await titles()).titles).toEqual({ [ARTICLE]: "", [MUSEUM]: "" });
+
+    expect(await api["/sessions/title"]({ session: researcher.session, browsingSession, url: ARTICLE, title: "1234.pdf" })).toEqual({});
+    ok(await api["/sessions/title"]({ session: researcher.session, browsingSession, url: ARTICLE, title: "  Why Roman concrete lasts " }));
+    const session = await titles();
+    expect(session.titles).toEqual({ [ARTICLE]: "Why Roman concrete lasts", [MUSEUM]: "" });
+
+    ok(await api["/sessions/stop"]({ session: researcher.session, browsingSession }));
+    const { project } = ok(await api["/projects/create"]({ session: researcher.session, name: "Roman concrete" }));
+    const { proposal } = ok(await api["/projects/contributions/submit"]({ session: researcher.session, project, other: session.graph }));
+    ok(await api["/projects/contributions/accept"]({ session: researcher.session, proposal }));
+    await application.whenIdle();
+    const merged = ok(await api["/projects/graph"]({ session: researcher.session, project })).graph;
+    expect(Object.fromEntries(merged.sources.map(({ url, title }) => [url, title]))).toEqual({
+      [ARTICLE]: "Why Roman concrete lasts",
+      [MUSEUM]: "",
+    });
+  });
+
+  test("an empty title is refused, a page not in the graph is not found, and only the owner can title a page", async () => {
+    const { api, application, researcher, other, start } = await setup();
+    const browsingSession = await start();
+    ok(await api["/sessions/visit"]({ session: researcher.session, browsingSession, url: ARTICLE, sourceUrl: ARTICLE }));
+    await application.whenIdle();
+    const title = (session: typeof researcher.session, url: string, text = "A title") =>
+      api["/sessions/title"]({ session, browsingSession, url, title: text });
+
+    expect(await title(researcher.session, ARTICLE, "   ")).toEqual({ error: "EMPTY_TITLE" });
+    expect(await title(researcher.session, PAPER)).toEqual({ error: "PAGE_NOT_FOUND" });
+    expect(await title(other.session, ARTICLE)).toEqual({ error: "FORBIDDEN" });
+    expect(await api["/sessions/title"]({ session: researcher.session, browsingSession: "no-such-session" as Session, url: ARTICLE, title: "A title" })).toEqual({
+      error: "SESSION_NOT_FOUND",
+    });
+    const { graph } = ok(await api["/sessions/graph"]({ session: researcher.session, browsingSession }));
+    expect(graph.sources.map(({ title }) => title)).toEqual([""]);
+  });
+});
+
 describe("Writing a note on a session's connection", () => {
   /** Starts a session where the researcher followed a link from the article to the museum. */
   async function linked() {
@@ -540,8 +589,8 @@ describe("Reading a session's graph", () => {
     expect(graph.name).toBe("Research Session");
     // Sources come ordered by URL.
     expect(graph.sources).toEqual([
-      { source: museum.source, url: MUSEUM, contributors, notes: [] },
-      { source: article.source, url: ARTICLE, contributors, notes: [] },
+      { source: museum.source, url: MUSEUM, title: "", contributors, notes: [] },
+      { source: article.source, url: ARTICLE, title: "", contributors, notes: [] },
     ]);
     expect(graph.connections).toEqual([
       {

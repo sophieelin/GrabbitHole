@@ -20,7 +20,7 @@ export function describeChange(change: string, graph: ResearchGraph): string {
   }
   const source = (id: string | undefined) => {
     const found = graph.sources.find((row) => row.source === id);
-    return found ? titleOf(found.url) : "a source no longer in the graph";
+    return found ? titleOf(found) : "a source no longer in the graph";
   };
   const connection = (id: string | undefined) => {
     const found = graph.connections.find((row) => row.connection === id);

@@ -46,7 +46,7 @@ const noGroupOf = new Map<SourceId, GroupStyle>();
 const nonePicked = new Set<SourceId>();
 
 const sourceById = computed(() => new Map(graph.value?.sources.map((source) => [source.source, source]) ?? []));
-const nameOf = (source: Source | undefined) => (source ? shortName(source.url, 48) : "a removed page");
+const nameOf = (source: Source | undefined) => (source ? shortName(source, 48) : "a removed page");
 
 /** The page or the connection clicked, shown in the panel. At most one is set. */
 const selectedId = ref<SourceId | null>(null);

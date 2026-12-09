@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { labelOf, titleOf } from "../graph/labels.ts";
+import { cleanTitle, labelOf, titleOf } from "../graph/labels.ts";
 import { copySourceUrl, webAddress } from "../graph/sourceActions.ts";
 import Icon from "../reusable/ui/Icon.vue";
 import type { GroupId, GroupStyle, Note, ResearchGraph, Source, SourceId } from "../graph/types.ts";
@@ -52,6 +52,8 @@ function makeGroup() {
 }
 
 const label = computed(() => labelOf(props.source.url));
+/** The page's title when it has one; otherwise the name its URL gives it. */
+const heading = computed(() => cleanTitle(props.source.title ?? "", props.source.url) || label.value.page || label.value.site);
 /** The address to link to; null when the stored URL is not a web page, which is then shown but not linked. */
 const href = computed(() => webAddress(props.source.url));
 
@@ -66,13 +68,13 @@ async function copyUrl() {
 }
 const copyLabel = computed(() => (copyResult.value === "copied" ? "Copied" : copyResult.value === "failed" ? "Couldn't copy" : "Copy URL"));
 onBeforeUnmount(() => clearTimeout(copyTimer));
-const urlOf = computed(() => new Map(props.graph.sources.map(({ source, url }) => [source, url])));
+const sourceOf = computed(() => new Map(props.graph.sources.map((row) => [row.source, row])));
 
 function neighbours(end: "source" | "destination") {
   const other = end === "source" ? "destination" : "source";
   return props.graph.connections
     .filter((connection) => connection[end] === props.source.source)
-    .map((connection) => ({ connection, id: connection[other], url: urlOf.value.get(connection[other]) ?? "" }));
+    .map((connection) => ({ connection, id: connection[other], url: sourceOf.value.get(connection[other])?.url ?? "", title: sourceOf.value.get(connection[other])?.title ?? "" }));
 }
 const reachedFrom = computed(() => neighbours("destination"));
 const ledTo = computed(() => neighbours("source"));
@@ -127,7 +129,7 @@ function submitNote() {
       <p class="section-label">Source</p>
       <button type="button" class="icon-button close" aria-label="Close" title="Close" @click="emit('close')"><Icon name="close" :size="16" /></button>
     </header>
-    <h2>{{ label.page || label.site }}</h2>
+    <h2>{{ heading }}</h2>
     <div class="address">
       <a v-if="href" class="url" :href="href" target="_blank" rel="noopener noreferrer" :title="source.url">
         <span class="url-text">{{ source.url }}</span>
@@ -264,7 +266,7 @@ function submitNote() {
         class="text-button link"
         @click="emit('select', row.id)"
       >
-        {{ titleOf(row.url) }}
+        {{ titleOf(row) }}
       </button>
 
       <button
@@ -292,7 +294,7 @@ function submitNote() {
         class="text-button link"
         @click="emit('select', row.id)"
       >
-        {{ titleOf(row.url) }}
+        {{ titleOf(row) }}
       </button>
 
       <button

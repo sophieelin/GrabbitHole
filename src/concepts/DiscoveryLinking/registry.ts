@@ -7,6 +7,7 @@ import {
   ConnectionNotFound,
   ConnectionNotInGraph,
   DiscoveryLinkingConcept,
+  EmptyTitle,
   GraphNotFound,
   NoteNotFound,
   SameGraph,
@@ -30,6 +31,7 @@ export const discoveryLinking = registerConcept({
     CONNECTION_NOT_IN_GRAPH: ConnectionNotInGraph,
     NOTE_NOT_FOUND: NoteNotFound,
     SAME_GRAPH: SameGraph,
+    EMPTY_TITLE: EmptyTitle,
   },
   floors: { mongo: ({ database }: { database: Db }, name: string) => new DiscoveryLinking(database, name) },
 });

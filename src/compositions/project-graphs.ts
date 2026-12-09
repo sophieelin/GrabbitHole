@@ -28,6 +28,7 @@ export const ResearchGraph = former(
       name,
       source,
       url,
+      title,
       sourceContributor,
       sourceContributorName,
       sourceNote,
@@ -48,9 +49,10 @@ export const ResearchGraph = former(
     where(DiscoveryLinking._graph({ graph }).is({ name })).form({
       graph,
       name,
-      sources: each(DiscoveryLinking._sources({ graph }).is({ source, url })).form({
+      sources: each(DiscoveryLinking._sources({ graph }).is({ source, url, title })).form({
         source,
         url,
+        title,
         contributors: each(
           DiscoveryLinking._sourceContributors({ source }).is({ contributor: sourceContributor }),
         )

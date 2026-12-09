@@ -29,7 +29,7 @@ const emit = defineEmits<{
 
 const sourceNames = computed(
   () => new Map(props.graph.sources.map(
-    ({ source, url }) => [source, titleOf(url)],
+    (row) => [row.source, titleOf(row)],
   )),
 );
 

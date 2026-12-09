@@ -9,6 +9,7 @@ import {
   GraphNotFound,
   type Note,
   NoteNotFound,
+  EmptyTitle,
   SameGraph,
   type Source,
   SourceExists,
@@ -65,7 +66,7 @@ describe("DiscoveryLinking", () => {
 
     const [followed] = await linking._connections({ graph });
     expect(followed).toEqual({ connection, source: article, destination: study });
-    expect(await linking._source({ source: followed!.destination })).toEqual([{ graph, url: STUDY }]);
+    expect(await linking._source({ source: followed!.destination })).toEqual([{ graph, url: STUDY, title: "" }]);
     expect(await linking._connectionNotes({ connection })).toEqual([
       { note, author: maya, text: "The study is the evidence the article cites." },
     ]);
@@ -102,9 +103,9 @@ describe("DiscoveryLinking", () => {
       const { linking } = await setup();
       const { graph } = await linking.createGraph({ name: "g" });
       const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
-      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE }]);
+      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE, title: "" }]);
       expect(await linking._sourceByUrl({ graph, url: ARTICLE })).toEqual([{ source }]);
-      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE }]);
+      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE, title: "" }]);
       expect(await linking._sourceContributors({ source })).toEqual([{ contributor: maya }]);
       expect(await linking._sourceNotes({ source })).toEqual([]);
     });
@@ -116,7 +117,7 @@ describe("DiscoveryLinking", () => {
       const duplicate = linking.addSource({ graph, url: ARTICLE, contributor: sam });
       await expect(duplicate).rejects.toThrow(SourceExists);
       await expect(duplicate).rejects.toThrow("This graph already has a source with that URL.");
-      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE }]);
+      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE, title: "" }]);
       expect(await linking._sourceContributors({ source })).toEqual([{ contributor: maya }]);
     });
 
@@ -164,6 +165,104 @@ describe("DiscoveryLinking", () => {
         SourceExists,
       );
       expect(await linking._sources({ graph })).toHaveLength(1);
+    });
+  });
+
+  describe("titles", () => {
+    test("a new source has an empty title until it is titled", async () => {
+      const { linking } = await setup();
+      const { graph } = await linking.createGraph({ name: "g" });
+      const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
+      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE, title: "" }]);
+      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE, title: "" }]);
+    });
+
+    test("titling a source sets its title without the whitespace around it, and leaves its URL and contributors alone", async () => {
+      const { linking } = await setup();
+      const { graph } = await linking.createGraph({ name: "g" });
+      const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
+      expect(await linking.titleSource({ source, title: "  Coffee and sleep  " })).toEqual({});
+      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE, title: "Coffee and sleep" }]);
+      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE, title: "Coffee and sleep" }]);
+      expect(await linking._sourceContributors({ source })).toEqual([{ contributor: maya }]);
+    });
+
+    test("titling a source again replaces its title", async () => {
+      const { linking } = await setup();
+      const { graph } = await linking.createGraph({ name: "g" });
+      const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
+      await linking.titleSource({ source, title: "12345.pdf" });
+      await linking.titleSource({ source, title: "Coffee and sleep" });
+      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE, title: "Coffee and sleep" }]);
+    });
+
+    test("an empty or blank title is refused and the title is unchanged", async () => {
+      const { linking } = await setup();
+      const { graph } = await linking.createGraph({ name: "g" });
+      const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
+      await linking.titleSource({ source, title: "Coffee and sleep" });
+      for (const title of ["", "   ", "\n\t"]) {
+        const refused = linking.titleSource({ source, title });
+        await expect(refused).rejects.toThrow(EmptyTitle);
+        await expect(refused).rejects.toThrow("A title cannot be empty.");
+      }
+      expect(await linking._source({ source })).toEqual([{ graph, url: ARTICLE, title: "Coffee and sleep" }]);
+    });
+
+    test("titling an unknown source is refused", async () => {
+      const { linking } = await setup();
+      const refused = linking.titleSource({ source: "nope" as Source, title: "Coffee" });
+      await expect(refused).rejects.toThrow(SourceNotFound);
+      await expect(refused).rejects.toThrow("There is no such source.");
+    });
+
+    test("titles in one graph do not affect a source with the same URL in another", async () => {
+      const { linking } = await setup();
+      const { graph } = await linking.createGraph({ name: "g" });
+      const { graph: other } = await linking.createGraph({ name: "h" });
+      const { source } = await linking.addSource({ graph, url: ARTICLE, contributor: maya });
+      const { source: twin } = await linking.addSource({ graph: other, url: ARTICLE, contributor: maya });
+      await linking.titleSource({ source, title: "Coffee and sleep" });
+      expect(await linking._source({ source: twin })).toEqual([{ graph: other, url: ARTICLE, title: "" }]);
+    });
+
+    test("a merge gives a new source the title it had, and titles an untitled counterpart", async () => {
+      const { linking } = await setup();
+      const { graph: target } = await linking.createGraph({ name: "main" });
+      const { source: untitled } = await linking.addSource({ graph: target, url: ARTICLE, contributor: sam });
+      const { graph: other } = await linking.createGraph({ name: "session" });
+      const { source: article } = await linking.addSource({ graph: other, url: ARTICLE, contributor: maya });
+      const { source: study } = await linking.addSource({ graph: other, url: STUDY, contributor: maya });
+      await linking.titleSource({ source: article, title: "The article" });
+      await linking.titleSource({ source: study, title: "The study" });
+
+      await linking.mergeGraph({ target, other });
+
+      expect((await linking._sources({ graph: target })).map(({ url, title }) => ({ url, title }))).toEqual([
+        { url: ARTICLE, title: "The article" },
+        { url: STUDY, title: "The study" },
+      ]);
+      expect(await linking._source({ source: untitled })).toEqual([{ graph: target, url: ARTICLE, title: "The article" }]);
+      // The merged graph keeps its own titles.
+      expect(await linking._source({ source: article })).toEqual([{ graph: other, url: ARTICLE, title: "The article" }]);
+    });
+
+    test("a merge keeps a title the target already has, and leaves an untitled source untitled", async () => {
+      const { linking } = await setup();
+      const { graph: target } = await linking.createGraph({ name: "main" });
+      const { source: named } = await linking.addSource({ graph: target, url: ARTICLE, contributor: sam });
+      await linking.titleSource({ source: named, title: "Sam's name for it" });
+      const { graph: other } = await linking.createGraph({ name: "session" });
+      const { source: article } = await linking.addSource({ graph: other, url: ARTICLE, contributor: maya });
+      await linking.addSource({ graph: other, url: STUDY, contributor: maya });
+      await linking.titleSource({ source: article, title: "Maya's name for it" });
+
+      await linking.mergeGraph({ target, other });
+
+      expect((await linking._sources({ graph: target })).map(({ url, title }) => ({ url, title }))).toEqual([
+        { url: ARTICLE, title: "Sam's name for it" },
+        { url: STUDY, title: "" },
+      ]);
     });
   });
 
@@ -312,7 +411,7 @@ describe("DiscoveryLinking", () => {
       const { source: twin } = await linking.addSource({ graph: other, url: ARTICLE, contributor: maya });
       await linking.addNoteToSource({ source: twin, author: maya, text: "mine" });
       await linking.removeSource({ graph, source });
-      expect(await linking._sources({ graph: other })).toEqual([{ source: twin, url: ARTICLE }]);
+      expect(await linking._sources({ graph: other })).toEqual([{ source: twin, url: ARTICLE, title: "" }]);
       expect(await linking._sourceNotes({ source: twin })).toHaveLength(1);
     });
 
@@ -327,7 +426,7 @@ describe("DiscoveryLinking", () => {
       await expect(wrongGraph).rejects.toThrow("That source does not belong to this graph.");
       await expect(linking.removeSource({ graph, source: "missing" as Source })).rejects.toThrow(SourceNotInGraph);
       await expect(linking.removeSource({ graph: "missing" as Graph, source })).rejects.toThrow(GraphNotFound);
-      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE }]);
+      expect(await linking._sources({ graph })).toEqual([{ source, url: ARTICLE, title: "" }]);
 
       await linking.removeSource({ graph, source });
       await expect(linking.removeSource({ graph, source })).rejects.toThrow(SourceNotInGraph);

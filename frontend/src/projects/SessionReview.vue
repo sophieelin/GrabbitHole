@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { call } from "../api/call.ts";
 import { api } from "../api/client.ts";
 import GraphCanvas from "../graph/GraphCanvas.vue";
@@ -73,7 +73,7 @@ async function edit(task: () => Promise<{ failed: string } | object>) {
 const selectedId = ref<SourceId | null>(null);
 const sourceById = computed(() => new Map(graph.value?.sources.map((source) => [source.source, source]) ?? []));
 const selected = computed(() => (selectedId.value === null ? null : (sourceById.value.get(selectedId.value) ?? null)));
-const nameOf = (source: Source | undefined) => (source ? shortName(source.url, 48) : "a removed page");
+const nameOf = (source: Source | undefined) => (source ? shortName(source, 48) : "a removed page");
 const cameFrom = computed(() => graph.value?.connections.filter(({ destination }) => destination === selectedId.value) ?? []);
 const leadsTo = computed(() => graph.value?.connections.filter(({ source }) => source === selectedId.value) ?? []);
 
@@ -119,6 +119,34 @@ function removeConnection(connection: ConnectionId) {
   if (selectedConnectionId.value === connection) selectedConnectionId.value = null;
   void edit(() => call("/sessions/remove-connection", api.sessions["remove-connection"]({ browsingSession, connection })));
 }
+
+/**
+ * Renaming the selected page, for one whose own title says nothing (a PDF named by its file, say).
+ * The new title goes with the session when it is proposed.
+ */
+const renaming = ref(false);
+/** Puts the cursor in the title field when it appears, with the old title selected. */
+const vFocus = {
+  mounted(field: HTMLInputElement) {
+    field.focus();
+    field.select();
+  },
+};
+const titleDraft = ref("");
+function startRenaming(source: Source) {
+  titleDraft.value = source.title.trim() || shortName(source, 200);
+  renaming.value = true;
+}
+function rename(source: Source) {
+  const title = titleDraft.value.trim();
+  renaming.value = false;
+  if (title === "" || title === source.title) return;
+  void edit(() => call("/sessions/title", api.sessions.title({ browsingSession, url: source.url, title })));
+}
+// A half-typed title belongs to the page it was typed for.
+watch(selectedId, () => {
+  renaming.value = false;
+});
 
 /** The note being written on the selected page. Merging the session brings its notes into the project. */
 const noteDraft = ref("");
@@ -231,7 +259,17 @@ async function propose() {
 
       <aside class="panel" aria-label="Selected page">
         <template v-if="selected">
-          <h3 class="page-name">{{ nameOf(selected) }}</h3>
+          <form v-if="renaming" class="rename" @submit.prevent="rename(selected)">
+            <input v-model="titleDraft" v-focus type="text" maxlength="300" aria-label="Page title" @keydown.esc.stop.prevent="renaming = false" />
+            <button type="submit" class="button outline" :disabled="busy || titleDraft.trim() === ''">Save</button>
+            <button type="button" class="text-button" @click="renaming = false">Cancel</button>
+          </form>
+          <div v-else class="page-heading">
+            <h3 class="page-name">{{ shortName(selected, 120) }}</h3>
+            <button type="button" class="icon-button" :disabled="busy" aria-label="Rename this page" title="Rename this page" @click="startRenaming(selected)">
+              <Icon name="pencil" :size="14" />
+            </button>
+          </div>
           <a class="url" :href="selected.url" target="_blank" rel="noopener">{{ selected.url }}</a>
 
           <h4>Came from</h4>
@@ -408,10 +446,32 @@ async function propose() {
   gap: var(--space-2);
   overflow-y: auto;
 }
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.page-heading .icon-button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
 .page-name {
+  flex: 1;
+  min-width: 0;
   font-family: var(--font-title);
   font-size: var(--text-lg);
   overflow-wrap: anywhere;
+}
+.rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rename input {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 .url {
   font-family: var(--font-mono);

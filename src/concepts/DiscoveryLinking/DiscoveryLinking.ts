@@ -9,6 +9,7 @@ export class ConnectionNotFound extends Error {}
 export class ConnectionNotInGraph extends Error {}
 export class NoteNotFound extends Error {}
 export class SameGraph extends Error {}
+export class EmptyTitle extends Error {}
 
 export type Graph = string & { readonly __brand: "Graph" };
 export type Source = string & { readonly __brand: "Source" };
@@ -41,6 +42,8 @@ interface SourceDocument<User> {
   _id: Source;
   graph: Graph;
   url: string;
+  /** The page's title. Missing until the source is titled, which the queries report as "". */
+  title?: string;
   contributors: User[];
   added: ObjectId;
 }
@@ -225,6 +228,14 @@ export class DiscoveryLinkingConcept<User extends string> {
     return {};
   }
 
+  async titleSource({ source, title }: { source: Source; title: string }) {
+    const trimmed = title.trim();
+    if (trimmed === "") throw new EmptyTitle("A title cannot be empty.");
+    const { matchedCount } = await this.sources.updateOne({ _id: source }, { $set: { title: trimmed } });
+    if (matchedCount === 0) throw new SourceNotFound("There is no such source.");
+    return {};
+  }
+
   async editNote({ note, text }: { note: Note; text: string }) {
     const { matchedCount } = await this.notes.updateOne({ _id: note }, { $set: { text } });
     if (matchedCount === 0) throw new NoteNotFound("There is no such note.");
@@ -248,6 +259,10 @@ export class DiscoveryLinkingConcept<User extends string> {
     for (const from of await this.sources.find({ graph: other }).sort({ added: 1 }).toArray()) {
       const into = await upsert(this.sources, { graph: target, url: from.url }, from.contributors);
       counterparts.set(from._id, into);
+      // A title the target already has is kept; an untitled counterpart takes other's title.
+      if (from.title !== undefined) {
+        await this.sources.updateOne({ _id: into, title: { $exists: false } }, { $set: { title: from.title } });
+      }
       await this.#copyNotes({ source: from._id }, { source: into });
     }
 
@@ -295,7 +310,7 @@ export class DiscoveryLinkingConcept<User extends string> {
 
   async _sources({ graph }: { graph: Graph }) {
     const found = await this.sources.find({ graph }).sort({ url: 1 }).toArray();
-    return found.map(({ _id, url }) => ({ source: _id, url }));
+    return found.map(({ _id, url, title }) => ({ source: _id, url, title: title ?? "" }));
   }
 
   async _sourceByUrl({ graph, url }: { graph: Graph; url: string }) {
@@ -317,7 +332,7 @@ export class DiscoveryLinkingConcept<User extends string> {
 
   async _source({ source }: { source: Source }) {
     const found = await this.sources.findOne({ _id: source });
-    return found === null ? [] : [{ graph: found.graph, url: found.url }];
+    return found === null ? [] : [{ graph: found.graph, url: found.url, title: found.title ?? "" }];
   }
 
   async _connections({ graph }: { graph: Graph }) {

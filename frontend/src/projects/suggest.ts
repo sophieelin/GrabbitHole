@@ -5,7 +5,7 @@ import { useSession } from "../reusable/session.ts";
 export interface Suggestion {
   name: string;
   group: GroupId | null;
-  sources: { source: SourceId; url: string }[];
+  sources: { source: SourceId; url: string; title?: string }[];
 }
 
 const SENTENCES: Record<string, string> = {

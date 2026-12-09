@@ -37,7 +37,7 @@ const apply = () => emit("apply", (suggestions.value ?? []).filter((_, index) =>
       <p v-else-if="suggestions === null" class="quiet" role="status">Asking Claude to sort the sources that aren't in a group yet…</p>
       <p v-else-if="suggestions.length === 0" class="quiet">Claude found nothing to group. Every source is already in a group, or the rest don't share a topic.</p>
       <template v-else>
-        <p class="quiet">Claude only sees each page's address, not its content. Untick anything that looks wrong, and you can move sources afterwards.</p>
+        <p class="quiet">Claude only sees each page's title and address, not its content. Untick anything that looks wrong, and you can move sources afterwards.</p>
         <ul>
           <li v-for="(row, index) in suggestions" :key="row.name">
             <label>
@@ -45,7 +45,7 @@ const apply = () => emit("apply", (suggestions.value ?? []).filter((_, index) =>
               <span class="group">{{ row.name }}</span>
               <span class="kind">{{ row.group ? "add to this group" : "new group" }} · {{ row.sources.length }}</span>
             </label>
-            <p class="sources">{{ row.sources.map(({ url }) => shortName(url, 40)).join(" · ") }}</p>
+            <p class="sources">{{ row.sources.map((source) => shortName(source, 40)).join(" · ") }}</p>
           </li>
         </ul>
       </template>

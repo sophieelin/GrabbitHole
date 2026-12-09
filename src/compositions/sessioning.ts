@@ -549,6 +549,56 @@ const AddNote = endpoint(
 );
 
 /**
+ * The session's owner gives one of the session's pages its title. The extension sends the title the
+ * browser reports once the page has loaded, and the owner can change it while reviewing the session,
+ * for a page whose own title says nothing (a PDF named by its file, say). The title is the session
+ * graph's own, so merging the graph brings it into the project.
+ */
+const TitlePage = endpoint(
+  "/sessions/title",
+  ({ session, user, browsingSession, url, title, graph, source }) =>
+    receive({ session, browsingSession, url, title })
+      .then(SignIn.use({ session }).responds({ subject: user }))
+      .then(
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          DiscoveryLinking._sourceByUrl({ graph, url }).is({ source }),
+        )
+          .then(DiscoveryLinking.titleSource({ source, title }).responds({}))
+          .then(respond({}))
+          .named("owner"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          Sessioning._getItem({ session: browsingSession }).is({ item: graph }),
+          no(DiscoveryLinking._sourceByUrl({ graph, url })),
+        )
+          .then(respond({ error: "PAGE_NOT_FOUND" }))
+          .named("notInGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({ user }),
+          no(Sessioning._getItem({ session: browsingSession })),
+        )
+          .then(respond({ error: "SESSION_GRAPH_NOT_FOUND" }))
+          .named("noGraph"),
+
+        where(
+          Sessioning._session({ session: browsingSession }).is({}),
+          no(Sessioning._session({ session: browsingSession }).is({ user })),
+        )
+          .then(respond({ error: "FORBIDDEN" }))
+          .named("notOwner"),
+
+        where(no(Sessioning._session({ session: browsingSession })))
+          .then(respond({ error: "SESSION_NOT_FOUND" }))
+          .named("unknownSession"),
+      ),
+  { validators: { input: textInput } },
+);
+
+/**
  * Any member of a project previews a session proposed to it before it is decided: the session's
  * graph, in the same shape as a project's main graph, and the name its proposer gave it. The caller
  * names the proposal, never a graph or a session, so only a session that is pending in a project the
@@ -606,5 +656,5 @@ const PreviewProposedSession = endpoint(
 
 export const composition = {
   recording: { CreateSessionGraph, RecordSessionSource, RecordSessionOrigin, RecordSessionConnection },
-  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, AddConnectionNote, ListSessions, ListProjectSessions, GetSessionGraph, PreviewProposedSession },
+  browsing: { StartSession, RecordVisit, StopSession, NameSession, SaveToProject, RemovePage, AddConnection, RemoveConnection, AddNote, TitlePage, AddConnectionNote, ListSessions, ListProjectSessions, GetSessionGraph, PreviewProposedSession },
 };
